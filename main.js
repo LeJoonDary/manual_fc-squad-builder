@@ -1,4 +1,6 @@
 import { hasDuplicatePitchPlayer } from './utils/playerIdentity.js';
+import { observeModalScrollLock } from './utils/modalScrollLock.js';
+observeModalScrollLock();
 import { createSpecialCardsPreference } from './utils/specialCardsPreference.js';
 import { bindPitchTouchDrag } from './utils/pitchTouchDrag.js';
 import { savedEvosStore, evoCardId } from './utils/savedEvos.js';

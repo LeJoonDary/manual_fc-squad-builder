@@ -2754,5 +2754,11 @@ body.is-squad-active .app-header { position: sticky; top: 0; flex: none; width: 
 .squad-png-export .pitch .slot.occupied { opacity: 1 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
 .squad-png-export .pitch .slot.is-drop-target { transform: translate(-50%, -50%) !important; }
 
-body:has(.modal:not([hidden])), body:has(dialog:modal),
-html:has(.modal:not([hidden])), html:has(dialog:modal) { overflow: hidden; }
+html.is-modal-open, body.is-modal-open { overflow: hidden !important; }
+@media (width < 768px) {
+  .swap-player-dialog .recommendation-prices { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .swap-player-dialog .recommendation-prices .budget-input-wrap { grid-column: 1 / -1; }
+  .swap-player-dialog .recommendation-price-tail { display: contents; }
+  .swap-player-dialog .recommendation-prices button { width: 100%; min-width: 0; padding-inline: 2px; font-size: clamp(9.5px, 2.7vw, 11.5px); white-space: nowrap; }
+  .swap-player-dialog .recommendation-price-tail > button:last-child { grid-column: 1 / -1; }
+}

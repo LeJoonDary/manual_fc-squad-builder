@@ -19,10 +19,17 @@ export function createAlternativePlayerModal({ load, select, renderCard, getIncl
   let controller, controls, position, currentCard, sort, slotMaxPrice;
   let priceSelection;
   const invalidate = () => controller?.abort();
-  close.onclick = () => dialog.close();
-  dialog.addEventListener('close', () => { invalidate(); controls?.dispose(); onClose?.(); finishMobileModalClose(dialog); });
-  dialog.addEventListener('cancel', event => { event.preventDefault(); dialog.close(); });
-  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  let closeCleaned = false;
+  const cleanupClose = () => {
+    if (dialog.open || closeCleaned) return;
+    closeCleaned = true;
+    invalidate(); controls?.dispose(); onClose?.(); finishMobileModalClose(dialog);
+  };
+  const closeDialog = () => { dialog.close(); cleanupClose(); };
+  close.onclick = closeDialog;
+  dialog.addEventListener('close', cleanupClose);
+  dialog.addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
+  dialog.addEventListener('click', event => { if (event.target === dialog) closeDialog(); });
   const state = () => ({ sort, slotMaxPrice, includeAcquisitionCards: getIncludeAcquisitionCards() });
   function renderControls() {
     controls?.dispose();
@@ -81,6 +88,7 @@ export function createAlternativePlayerModal({ load, select, renderCard, getIncl
   subscribeLanguage(() => { if (dialog.isConnected && dialog.open) { renderControls(); refresh(); } });
   return {
     async open(nextPosition, nextCard) {
+      closeCleaned = false;
       invalidate(); position = nextPosition; currentCard = nextCard; sort = 'maintain_chem'; slotMaxPrice = undefined; priceSelection = undefined;
       renderControls(); resetMobileZoom(dialog); if (!dialog.open) dialog.showModal();
       await refresh();

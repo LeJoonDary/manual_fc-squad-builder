@@ -1,5 +1,6 @@
 // DOM-modal lifecycle equivalent of an effect: retain the original viewport
 // across overlapping modals, and restore it after the last one closes/removes.
+import { syncModalScrollLock } from './modalScrollLock.js';
 let viewport, originalContent, observer, restoreTimer;
 const modals = new Set();
 export function restoreMobileZoom() {
@@ -22,9 +23,14 @@ export function releaseMobileZoom(modal) {
 }
 export function finishMobileModalClose(modal) {
   releaseMobileZoom(modal);
+  syncModalScrollLock();
   if (window.innerWidth < 768 || navigator.maxTouchPoints > 0) {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    void document.documentElement.offsetHeight;
+    requestAnimationFrame(() => {
+      if (syncModalScrollLock()) return;
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      void document.documentElement.offsetHeight;
+    });
   }
 }
 export function resetMobileZoom(modal) {
