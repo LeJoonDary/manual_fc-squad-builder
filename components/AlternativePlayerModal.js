@@ -1,9 +1,9 @@
-import { resetMobileZoom } from '../utils/mobileZoom.js';
+import { resetMobileZoom, finishMobileModalClose } from '../utils/mobileZoom.js';
 import { subscribeLanguage } from '../src/i18n/languageStore';
 import { formatSlotPosition } from '../utils/pitchCardLabels.js';
 import { createRecommendationControls, recommendationText as text } from './RecommendationControls.js';
 
-export function createAlternativePlayerModal({ load, select, renderCard, getIncludeAcquisitionCards, onIncludeAcquisitionCards, getPriceContext = () => ({ totalBudget: 0, maxPrice: null }) }) {
+export function createAlternativePlayerModal({ load, select, renderCard, getIncludeAcquisitionCards, onIncludeAcquisitionCards, onClose, getPriceContext = () => ({ totalBudget: 0, maxPrice: null }) }) {
   const dialog = document.createElement('dialog'); dialog.className = 'alternative-dialog swap-player-dialog';
   dialog.setAttribute('aria-labelledby', 'alternative-title');
   const title = document.createElement('h2'); title.id = 'alternative-title';
@@ -20,7 +20,8 @@ export function createAlternativePlayerModal({ load, select, renderCard, getIncl
   let priceSelection;
   const invalidate = () => controller?.abort();
   close.onclick = () => dialog.close();
-  dialog.addEventListener('close', () => { invalidate(); controls?.dispose(); });
+  dialog.addEventListener('close', () => { invalidate(); controls?.dispose(); onClose?.(); finishMobileModalClose(dialog); });
+  dialog.addEventListener('cancel', event => { event.preventDefault(); dialog.close(); });
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   const state = () => ({ sort, slotMaxPrice, includeAcquisitionCards: getIncludeAcquisitionCards() });
   function renderControls() {

@@ -211,6 +211,7 @@ function replacementOptions(position, controls = {}) {
 }
 let replacementSnapshot;
 const alternativeModal = createAlternativePlayerModal({
+  onClose: () => pitchTouchDrag?.cancel(),
   getIncludeAcquisitionCards: () => specialCardsPreference.value,
   onIncludeAcquisitionCards: value => specialCardsPreference.set(value),
   getPriceContext: (position, controls) => ({ totalBudget: targetBudget,

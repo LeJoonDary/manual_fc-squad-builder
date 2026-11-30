@@ -20,6 +20,27 @@ HTMLDialogElement.prototype.close = function () { this.open = false; this.dispat
 beforeEach(() => { setLanguage('en', false); vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} }); });
 afterEach(() => document.body.replaceChildren());
 
+it.each(['close-button', 'backdrop', 'cancel'])('restores mobile zoom without selection via %s', async path => {
+  vi.stubGlobal('innerWidth', 390);
+  const meta = document.createElement('meta'); meta.name = 'viewport'; meta.content = 'width=device-width, initial-scale=1'; document.head.append(meta);
+  const onClose = vi.fn();
+  const modal = createAlternativePlayerModal({ load: async () => [], select: vi.fn(), renderCard, onClose });
+  try {
+    await modal.open('ST');
+    const dialog = document.querySelector('.swap-player-dialog');
+    dialog.querySelector('.swap-modal-close').focus();
+    expect(meta.content).toContain('maximum-scale=1');
+    if (path === 'close-button') dialog.querySelector('.swap-modal-close').click();
+    else if (path === 'backdrop') dialog.click();
+    else dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+    expect(dialog.open).toBe(false);
+    expect(meta.content).toContain('user-scalable=yes');
+    expect(meta.content).not.toContain('maximum-scale');
+    expect(document.activeElement).toBe(document.body);
+    expect(onClose).toHaveBeenCalledOnce();
+  } finally { meta.remove(); vi.unstubAllGlobals(); }
+});
+
 it('shows icons naturally without the obsolete fallback notice', async () => {
   const load = vi.fn().mockResolvedValueOnce([{ card: { name: 'Icon', overall: 90 }, isIcon: true }])
     .mockResolvedValueOnce([]);

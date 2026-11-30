@@ -20,6 +20,13 @@ export function releaseMobileZoom(modal) {
   modals.delete(modal);
   if (![...modals].some(node => node.isConnected && (node.tagName === 'DIALOG' ? node.open : !node.hidden))) restoreMobileZoom();
 }
+export function finishMobileModalClose(modal) {
+  releaseMobileZoom(modal);
+  if (window.innerWidth < 768 || navigator.maxTouchPoints > 0) {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    void document.documentElement.offsetHeight;
+  }
+}
 export function resetMobileZoom(modal) {
   if (!modal || !(window.innerWidth < 768 || navigator.maxTouchPoints > 0)) return;
   const meta = document.querySelector('meta[name="viewport"]');
