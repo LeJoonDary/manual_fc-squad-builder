@@ -59,13 +59,43 @@ def upload_to_supabase_storage(source_url, storage_path, content_type="image/web
     except Exception as e:
         return None
 
-def extract_asset_url_from_html(html_text, asset_type):
+def extract_asset_url_from_html(html_text, asset_type, entity=None):
+    """HTML 본문 전체에서 /club/ 또는 /league/ 이미지 URL 직접 추출"""
+    if isinstance(entity, dict) and entity.get("imagePath"):
+        path = entity["imagePath"]
+        if path.startswith("https://game-assets.fut.gg/"):
+            return path
+        if not path.startswith(("http:", "https:", "//")):
+            return f"https://game-assets.fut.gg/cdn-cgi/image/quality=85,format=auto,width=80/{path.lstrip('/')}"
+    if entity is not None:
+        paths = list(dict.fromkeys(re.findall(rf'202\d/{asset_type}/[^"\'\s)<>]+\.png', html_text)))
+        entity_id = entity.get("eaId") if isinstance(entity, dict) else None
+        if entity_id is not None:
+            paths = [path for path in paths if re.search(
+                rf"(?<!\d){re.escape(str(entity_id))}(?!\d)", path.rsplit("/", 1)[-1])]
+        else:
+            soup = BeautifulSoup(html_text, "html.parser")
+            scoped = []
+            for label in soup.find_all(string=re.compile(rf"^\s*{asset_type}\s*:?\s*$", re.I)):
+                parent = label.parent
+                if parent.name == "dt":
+                    parent = parent.find_next_sibling("dd")
+                else:
+                    parent = parent.parent
+                scoped.extend(re.findall(rf'202\d/{asset_type}/[^"\'\s)<>]+\.png', str(parent)))
+            if scoped:
+                paths = list(dict.fromkeys(scoped))
+        return (f"https://game-assets.fut.gg/cdn-cgi/image/quality=85,format=auto,width=80/{paths[0]}"
+                if len(paths) == 1 else None)
     full_pattern = rf'https?://game-assets\.fut\.gg/[^"\'\s)]+/{asset_type}/[^"\'\s)]+\.png'
     m = re.search(full_pattern, html_text)
-    if m: return m.group(0)
+    if m:
+        return m.group(0)
+
     rel_pattern = rf'202\d/{asset_type}/[^"\'\s)]+\.png'
     m = re.search(rel_pattern, html_text)
-    if m: return f"https://game-assets.fut.gg/cdn-cgi/image/quality=85,format=auto,width=80/{m.group(0)}"
+    if m:
+        return f"https://game-assets.fut.gg/cdn-cgi/image/quality=85,format=auto,width=80/{m.group(0)}"
     return None
 
 EA_POS_MAP = {
@@ -527,32 +557,230 @@ def get_totw_urls(limit=23, stop_at="tzolakis"):
     print(f"✔ 총 {len(urls)}개 대상 카드 링크 확보 완료")
     return urls
 
-def player_def_fields(text, api_id):
-    for match in re.finditer(r"\bplayerDef\s*:\s*(?:\$R\[\d+\]\s*=\s*)?\{", text):
-        depth, quote, escaped = 1, None, False
-        begin = match.end()
-        fields = {}
-        for index in range(begin, len(text)):
-            ch = text[index]
+class _JsDataReader:
+    """Read serialized data only; never eval/execute JavaScript."""
+    def __init__(self, text):
+        self.text = text
+        self.refs = {m.group(1): m.end() for m in re.finditer(r"\$R\[(\d+)\]\s*=\s*", text)}
+        self.active = set()
+
+    def skip_value(self, pos):
+        """Consume an expression without executing it, stopping at its delimiter."""
+        stack, quote, escaped = [], None, False
+        while pos < len(self.text):
+            ch = self.text[pos]
             if quote:
-                if escaped: escaped = False
-                elif ch == "\\": escaped = True
-                elif ch == quote: quote = None
+                if escaped:
+                    escaped = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == quote:
+                    quote = None
+            elif ch in ('"', "'", '`'):
+                quote = ch
+            elif self.text.startswith('/*', pos):
+                end = self.text.find('*/', pos + 2)
+                pos = len(self.text) if end < 0 else end + 2
                 continue
-            if ch in ('"', "'"): quote = ch
-            elif ch in "{[": depth += 1
-            elif ch in "}]": depth -= 1
-            if (ch == "," and depth == 1) or depth == 0:
-                key, sep, value = text[begin:index].partition(":")
-                if sep:
-                    value = re.sub(r"^\s*\$R\[\d+\]\s*=\s*", "", value)
-                    try: fields[key.strip().strip('"\'')] = json.loads(value)
-                    except ValueError: pass
-                begin = index + 1
-            if depth == 0: break
-        if fields.get("eaId") == api_id or str(fields.get("eaId")) == str(api_id) or fields.get("basePlayerEaId") == api_id:
+            elif self.text.startswith('//', pos):
+                end = self.text.find('\n', pos + 2)
+                pos = len(self.text) if end < 0 else end + 1
+                continue
+            elif ch in '([{':
+                stack.append({'(': ')', '[': ']', '{': '}'}[ch])
+            elif ch in ')]}':
+                if not stack:
+                    return pos
+                if ch == stack[-1]:
+                    stack.pop()
+            elif ch in ',;' and not stack:
+                return pos
+            pos += 1
+        return pos
+
+    def field_value(self, pos, depth=0):
+        end = self.skip_value(pos)
+        try:
+            value, parsed_end = self.value(pos, depth)
+            if self.text[parsed_end:end].strip():
+                return None, end
+            return value, end
+        except (ValueError, IndexError, RecursionError):
+            return None, end
+
+    def scan_object(self, pos, seen=None):
+        """Independent top-level field recovery, including reference-only objects."""
+        seen = set() if seen is None else seen
+        while pos < len(self.text) and self.text[pos].isspace():
+            pos += 1
+        ref = re.match(r'\$R\[(\d+)\]\s*(=)?', self.text[pos:])
+        if ref:
+            key = ref.group(1)
+            if key in seen:
+                return {}
+            seen.add(key)
+            target = pos + ref.end() if ref.group(2) else self.refs.get(key)
+            return self.scan_object(target, seen) if target is not None else {}
+        if self.text[pos:pos + 1] != '{':
+            return {}
+        fields, pos = {}, pos + 1
+        while pos < len(self.text):
+            while pos < len(self.text) and (self.text[pos].isspace() or self.text[pos] == ','):
+                pos += 1
+            if self.text[pos:pos + 1] == '}':
+                break
+            end = self.skip_value(pos)
+            match = re.match(r'''\s*(?:"([^"\n]+)"|'([^'\n]+)'|([\w$]+))\s*:\s*''', self.text[pos:end])
+            if match:
+                key = next(group for group in match.groups() if group is not None)
+                start = pos + match.end()
+                value, _ = self.field_value(start)
+                if value is None and key in ('rarity', 'club', 'league', 'nation'):
+                    value = self.scan_object(start, set(seen))
+                fields[key] = value
+            if end <= pos or self.text[end:end + 1] != ',':
+                break
+            pos = end + 1
+        return fields
+
+    def value(self, pos, depth=0):
+        if depth > 80:
+            raise ValueError("JS data nesting limit")
+        text = self.text
+        while pos < len(text) and text[pos].isspace():
+            pos += 1
+        literal = re.match(r'!(0|1)\b|void\s+0\b', text[pos:])
+        if literal:
+            return (literal.group(1) == '0' if literal.group(1) is not None else None), pos + literal.end()
+        if re.match(r'(?:new\s+)?[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\s*\(', text[pos:]):
+            return None, self.skip_value(pos)
+        ref = re.match(r"\$R\[(\d+)\]\s*(=)?", text[pos:])
+        if ref:
+            end = pos + ref.end()
+            if ref.group(2):
+                return self.value(end, depth + 1)
+            key = ref.group(1)
+            if key in self.active or key not in self.refs:
+                return None, end
+            self.active.add(key)
+            try:
+                result, _ = self.value(self.refs[key], depth + 1)
+                return result, end
+            finally:
+                self.active.remove(key)
+        if pos >= len(text):
+            raise ValueError("Unexpected end of JS data")
+        ch = text[pos]
+        if ch in ('"', "'"):
+            quote, start = ch, pos
+            pos += 1
+            out = []
+            while pos < len(text):
+                ch = text[pos]
+                pos += 1
+                if ch == quote:
+                    return "".join(out), pos
+                if ch == "\\":
+                    ch = text[pos]
+                    pos += 1
+                    if ch in ('u', 'x'):
+                        size = 4 if ch == 'u' else 2
+                        out.append(chr(int(text[pos:pos + size], 16)))
+                        pos += size
+                    else:
+                        out.append({'n': '\n', 'r': '\r', 't': '\t', 'b': '\b', 'f': '\f'}.get(ch, ch))
+                else:
+                    out.append(ch)
+            raise ValueError("Unterminated JS string")
+        if ch in '{[':
+            obj = {} if ch == '{' else []
+            closing = '}' if ch == '{' else ']'
+            pos += 1
+            while True:
+                while pos < len(text) and (text[pos].isspace() or text[pos] == ','):
+                    pos += 1
+                if pos >= len(text):
+                    raise ValueError("Unterminated JS container")
+                if text[pos] == closing:
+                    return obj, pos + 1
+                if isinstance(obj, dict):
+                    if text[pos] in ('"', "'"):
+                        key, pos = self.value(pos, depth + 1)
+                    else:
+                        match = re.match(r"[\w$]+", text[pos:])
+                        if not match:
+                            raise ValueError("Unsupported JS key")
+                        key = match.group()
+                        pos += match.end()
+                    while text[pos].isspace():
+                        pos += 1
+                    if text[pos] != ':':
+                        raise ValueError("Missing JS colon")
+                    val, pos = self.field_value(pos + 1, depth + 1)
+                    obj[key] = val
+                else:
+                    val, pos = self.field_value(pos, depth + 1)
+                    obj.append(val)
+        token = re.match(r"-?(?:\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|Infinity)|[A-Za-z_$][\w$]*", text[pos:])
+        if not token:
+            raise ValueError("Unsupported JS data expression")
+        raw = token.group()
+        if raw in ('true', 'false', 'null'):
+            val = json.loads(raw)
+        elif raw in ('undefined', 'NaN', 'Infinity', '-Infinity'):
+            val = None
+        else:
+            try:
+                val = json.loads(raw)
+            except ValueError:
+                val = None
+        return val, pos + token.end()
+
+
+def information_value(soup, label):
+    for text in soup.find_all(string=re.compile(rf"^\s*{re.escape(label)}\s*:?\s*$", re.I)):
+        node = text.parent
+        if node.name == "dt":
+            value = node.find_next_sibling("dd")
+            if value:
+                return value.get_text(" ", strip=True)
+        for _ in range(2):
+            sibling = node.find_next_sibling()
+            if sibling and sibling.get_text(" ", strip=True):
+                return sibling.get_text(" ", strip=True)
+            node = node.parent
+            if node is None:
+                break
+    clean = soup.get_text("\n", strip=True)
+    match = re.search(rf"(?:^|\n){re.escape(label)}\s*:?\s*\n+([^\n]+)", clean, re.I)
+    return match.group(1).strip() if match else None
+
+
+def player_def_fields(text, card_api_id, player_id=None):
+    reader = _JsDataReader(text)
+    candidates = []
+    for match in re.finditer(r"(?:\bplayerDef|[\"']playerDef[\"'])\s*:\s*", text):
+        try:
+            fields, _ = reader.value(match.end())
+        except (ValueError, IndexError):
+            fields = reader.scan_object(match.end())
+        recovered = reader.scan_object(match.end())
+        if not isinstance(fields, dict):
+            fields = {}
+        for key, value in recovered.items():
+            if fields.get(key) is None and value is not None:
+                fields[key] = value
+        if fields:
+            candidates.append(fields)
+    # Exact item identity must win over an earlier base/recommended card.
+    for fields in candidates:
+        if str(fields.get("eaId")) == str(card_api_id):
             return fields
-    raise ValueError(f"No matching playerDef for eaId={api_id}")
+    for fields in candidates:
+        if player_id and (str(fields.get("basePlayerEaId")) == str(player_id)
+                          or str(fields.get("eaId")) == str(player_id)):
+            return fields
+    raise ValueError("대상 playerDef 데이터를 찾지 못했습니다.")
 
 def owned_ids(card, *keys):
     for key in keys:
@@ -576,7 +804,9 @@ def extract_display_name(card, fallback_info_name=None):
 
 
 def parse_card_page(url):
-    clean_url = url.split("?")[0].rstrip("/") + "/"
+    clean_url = re.sub(r"^(https?://(?:www\.)?fut\.gg)/[a-z]{2}(?=/players/)", r"\1",
+                       url.strip(), flags=re.I)
+    clean_url = re.split(r"[?#]", clean_url)[0].rstrip("/") + "/"
     resp = requests.get(clean_url, headers=HEADERS, timeout=12)
     if resp.status_code != 200: return None
 
@@ -587,7 +817,7 @@ def parse_card_page(url):
 
     html_text = resp.text
     soup = BeautifulSoup(html_text, "html.parser")
-    card = player_def_fields(html_text, card_api_id)
+    card = player_def_fields(html_text, card_api_id, player_id)
 
     info_text = ""
     for el in soup.find_all(["div", "section"]):
@@ -596,17 +826,20 @@ def parse_card_page(url):
             break
 
     def get_info(label):
+        value = information_value(soup, label)
+        if value:
+            return value
         m = re.search(rf"{label}\n+([^\n]+)", info_text, re.IGNORECASE)
         return m.group(1).strip() if m else None
 
     name = extract_display_name(card, get_info("Name"))
-    nation_name = get_info("Nation") or (card.get("nation", {}).get("name") if isinstance(card.get("nation"), dict) else None)
+    nation_name = (card.get("nation", {}).get("name") if isinstance(card.get("nation"), dict) else None) or get_info("Nation")
     league_name = (card.get("league", {}).get("name") if isinstance(card.get("league"), dict) else None) or get_info("League")
     club_name = (card.get("club", {}).get("name") if isinstance(card.get("club"), dict) else None) or get_info("Club")
 
     # ★ 클럽 및 리그 이미지 URL HTML 추출
-    club_img_url = extract_asset_url_from_html(html_text, "club")
-    league_img_url = extract_asset_url_from_html(html_text, "league")
+    club_img_url = extract_asset_url_from_html(html_text, "club", card.get("club") or {})
+    league_img_url = extract_asset_url_from_html(html_text, "league", card.get("league") or {})
 
     # ★ 선수 페이스 컷아웃 사진 fc-assets/players/ 폴더 업로드
     raw_img_path = card.get("imagePath")
@@ -628,7 +861,11 @@ def parse_card_page(url):
     clean_full = soup.get_text(separator=" ", strip=True)
     m_acc = re.search(r"AcceleRATE(?:\s*2\.0)?\s*[:\n\s\-]*(Mostly\s+Explosive|Controlled\s+Explosive|Explosive|Mostly\s+Lengthy|Controlled\s+Lengthy|Lengthy|Controlled)", clean_full, re.IGNORECASE)
     accele_type = " ".join(w.capitalize() for w in m_acc.group(1).split()) if m_acc else "Controlled"
-    raw_body_type = get_info("Body Type")
+    raw_body_type = card.get("bodyType")
+    if isinstance(raw_body_type, dict):
+        raw_body_type = raw_body_type.get("name")
+    if not isinstance(raw_body_type, str) or not raw_body_type.strip():
+        raw_body_type = get_info("Body Type")
     body_type = (
         None
         if (not raw_body_type or raw_body_type.strip().lower() in INVALID_ENTITY_NAMES)
