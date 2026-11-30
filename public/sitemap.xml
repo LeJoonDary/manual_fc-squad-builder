@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://metaxi.net/</loc>
-  </url>
+  <url><loc>https://metaxi.net/</loc><lastmod>2026-11-30</lastmod></url>
+  <url><loc>https://metaxi.net/fc-27-33-chem-solver/</loc><lastmod>2026-11-30</lastmod></url>
+  <url><loc>https://metaxi.net/fc-27-squad-around-player/</loc><lastmod>2026-11-30</lastmod></url>
+  <url><loc>https://metaxi.net/fc-27-mens-only-squad-builder/</loc><lastmod>2026-11-30</lastmod></url>
+  <url><loc>https://metaxi.net/fc-27-cheap-meta-squads/</loc><lastmod>2026-11-30</lastmod></url>
+  <url><loc>https://metaxi.net/fc-27-meta-formations/</loc><lastmod>2026-11-30</lastmod></url>
+  <url><loc>https://metaxi.net/ko/fc-27-auto-squad-builder/</loc><lastmod>2026-11-30</lastmod></url>
 </urlset>

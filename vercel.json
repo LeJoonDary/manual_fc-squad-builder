@@ -1,0 +1,53 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/fc-27-33-chem-solver",
+      "destination": "/fc-27-33-chem-solver/index.html"
+    },
+    {
+      "source": "/fc-27-33-chem-solver/",
+      "destination": "/fc-27-33-chem-solver/index.html"
+    },
+    {
+      "source": "/fc-27-squad-around-player",
+      "destination": "/fc-27-squad-around-player/index.html"
+    },
+    {
+      "source": "/fc-27-squad-around-player/",
+      "destination": "/fc-27-squad-around-player/index.html"
+    },
+    {
+      "source": "/fc-27-mens-only-squad-builder",
+      "destination": "/fc-27-mens-only-squad-builder/index.html"
+    },
+    {
+      "source": "/fc-27-mens-only-squad-builder/",
+      "destination": "/fc-27-mens-only-squad-builder/index.html"
+    },
+    {
+      "source": "/fc-27-cheap-meta-squads",
+      "destination": "/fc-27-cheap-meta-squads/index.html"
+    },
+    {
+      "source": "/fc-27-cheap-meta-squads/",
+      "destination": "/fc-27-cheap-meta-squads/index.html"
+    },
+    {
+      "source": "/fc-27-meta-formations",
+      "destination": "/fc-27-meta-formations/index.html"
+    },
+    {
+      "source": "/fc-27-meta-formations/",
+      "destination": "/fc-27-meta-formations/index.html"
+    },
+    {
+      "source": "/ko/fc-27-auto-squad-builder",
+      "destination": "/ko/fc-27-auto-squad-builder/index.html"
+    },
+    {
+      "source": "/ko/fc-27-auto-squad-builder/",
+      "destination": "/ko/fc-27-auto-squad-builder/index.html"
+    }
+  ]
+}
