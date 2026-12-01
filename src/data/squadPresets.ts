@@ -6,8 +6,7 @@ export interface SquadPreset {
   shareCode: string; autoBuildOnLoad?: boolean;
 }
 export const squadPresets: SquadPreset[] = [
-  { id: '1', labelKo: '알바레즈🔥 4-3-1-2⚡', labelEn: 'Alvarez🔥 4-3-1-2⚡', tag: '250K', shareCode: 'djF8NC0zLTEtMnwyMDcxOS4xLDcyLjEsMjA1NjEuMSwyMDYxOSwxMSw1OCwxMDEsMTQxLDU4NiwyMDQzNiw0fDEwLDI1fDUwMDAwMA', autoBuildOnLoad: false },
-  { id: '2', labelKo: '알바레즈🔥 4-3-3(2)⚡', labelEn: 'Alvarez🔥 4-3-3(2)⚡', tag: '250k', shareCode: 'djF8NC0zLTMgKDIpfDIxNSwyMDcxOS4zLDIwNTYwLDgsMTEsMjAzNzQsNTg2LjEsMTQxLDIwMTU0LjEsMTE3LDUwfDEyLDJ8NTAwMDAw', autoBuildOnLoad: false },
-  { id: '3', labelKo: '귈러🔥 4-3-1-2⚡', labelEn: 'Guler🔥 4-3-1-2⚡', tag: '250K', shareCode: 'djF8NC0zLTEtMnwyMDYxNS4xLDcyLjEsMjA3MjQuMSwxMSw4LDIwMjQyLDEwMSwxNDEsMjAyNDcuMSwxMTcsNTB8MiwzM3wzMDAwMDA', autoBuildOnLoad: false }
-  
+  { id: '1', labelKo: '🔥알바레즈 4-3-1-2⚡', labelEn: '🔥Alvarez 4-3-1-2⚡', tag: '250K', shareCode: 'djF8NC0zLTEtMnwyMDcxOS4xLDcyLjEsMjA1NjEuMSwyMDYxOSwxMSw1OCwxMDEsMTQxLDU4NiwyMDQzNiw0fDEwLDI1fDUwMDAwMA', autoBuildOnLoad: false },
+  { id: '2', labelKo: '🔥귈러 4-3-1-2⚡', labelEn: '🔥Guler 4-3-1-2⚡', tag: '250K', shareCode: 'djF8NC0zLTEtMnwyMDYxNS4xLDcyLjEsMjA3MjQuMSwxMSw4LDIwMjQyLDEwMSwxNDEsMjAyNDcuMSwxMTcsNTB8MiwzM3wzMDAwMDA', autoBuildOnLoad: false },
+  { id: '3', labelKo: '🔥알라바 4-3-1-2⚡', labelEn: '🔥Alaba 4-3-1-2⚡', tag: '300k', shareCode: 'djF8NC0zLTEtMnwyMDYxNS4xLDIwNTY0LDE5OTAyLDEzLDIwMTgwLDIwMzc0LDU4LDIwNzMyLjEsMjUsMzQsNTB8bGVhZ3VlJTNBbmFtZSUzQU5vdCUyMFNldCwyMXwzMDAwMDA', autoBuildOnLoad: false }, 
 ];
