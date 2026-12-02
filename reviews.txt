@@ -100,3 +100,5 @@
 #joao felix, 87, thunderstruck, https://www.youtube.com/shorts/cBMtxCCiXQs
 #araujo, 86, thunderstruck, https://www.youtube.com/shorts/gHERaSKIizE
 #dybala, 88, flash, https://www.youtube.com/shorts/kYFe66N3gbk
+
+#cherki, 88, thunder, https://www.youtube.com/shorts/Azo52G8jjZ0

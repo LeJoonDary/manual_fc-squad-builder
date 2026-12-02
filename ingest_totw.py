@@ -679,9 +679,11 @@ def insert_totw_card(data):
     if "preferred_foot" in cv_cols: cv_payload["preferred_foot"] = data.get("preferred_foot", "Right")
     if "accele_type" in cv_cols: cv_payload["accele_type"] = data.get("accele_type", "Controlled")
 
-    exist_cv = supabase.table("card_versions").select("id").eq("api_id", card_api_id).execute()
+    exist_cv = supabase.table("card_versions").select("id, api_id").eq("api_id", card_api_id).execute()
     if not exist_cv.data:
-        exist_cv = supabase.table("card_versions").select("id").eq("player_id", p_id).eq("version", TOTW_VERSION).execute()
+        legacy_cv = supabase.table("card_versions").select("id, api_id").eq("player_id", p_id).eq("version", TOTW_VERSION).execute()
+        exist_cv = legacy_cv
+        exist_cv.data = [row for row in (legacy_cv.data or []) if row.get("api_id") is None]
 
     if exist_cv.data:
         card_id = exist_cv.data[0]["id"]

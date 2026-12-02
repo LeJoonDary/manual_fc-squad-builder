@@ -137,6 +137,9 @@ class EntityMatcher:
         raw = str(name or '').strip()
         unslug = re.sub(r'^\d+-', '', raw)
         key = normalize_text_key(unslug)
+        if not raw or raw.lower() in INVALID_ENTITY_NAMES or key in INVALID_ENTITY_NAMES:
+            print(f"[안내] 클럽 없음(NULL) 처리: {self.context} FUT.GG={raw!r}")
+            return None
         special = SPECIAL_CLUB_ID_MAP.get(key)
         if special is not None:
             # These explicit special teams are deliberately league-independent.

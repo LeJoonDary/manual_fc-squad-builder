@@ -806,6 +806,8 @@ def detect_version_info(
         card_type = "SPECIAL_SEASON"
     elif acq_info.get("is_objective"):
         card_type = "SPECIAL_OBJ"
+    elif v_low in ("hero", "base_hero", "special_base_hero"):
+        card_type = "HERO"
     elif has_dynamic is False:
         card_type = "SPECIAL_HEADSHOT"
     elif "potm" in v_low:
@@ -1091,9 +1093,11 @@ def save_to_supabase(data):
     if missing_cols:
         print(f"  ⚠️ [안내] card_versions 테이블에 {', '.join(missing_cols)} 컬럼이 없어 해당 값은 저장되지 않았습니다.")
 
-    exist_cv = supabase.table("card_versions").select("id").eq("api_id", card_api_id).execute()
+    exist_cv = supabase.table("card_versions").select("id, api_id").eq("api_id", card_api_id).execute()
     if not exist_cv.data:
-        exist_cv = supabase.table("card_versions").select("id").eq("player_id", p_id).eq("version", data["version"]).execute()
+        legacy_cv = supabase.table("card_versions").select("id, api_id").eq("player_id", p_id).eq("version", data["version"]).execute()
+        exist_cv = legacy_cv
+        exist_cv.data = [row for row in (legacy_cv.data or []) if row.get("api_id") is None]
 
     if exist_cv.data:
         card_id = exist_cv.data[0]["id"]

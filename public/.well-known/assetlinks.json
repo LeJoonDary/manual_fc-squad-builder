@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "net.metaxi.app",
+        "sha256_cert_fingerprints": ["14:8B:C5:75:69:79:B4:51:3A:B5:1C:B2:5A:6A:E2:87:F2:13:38:17:D1:CF:14:7F:ED:87:0F:3F:54:3B:31:A7"]
+      }
+    }]
