@@ -90,7 +90,7 @@ export function createSquadShareModal({ mount, getCurrent, savePng }) {
       if (ticket === epoch && dialog.open) feedback.textContent = text('PNG를 저장하지 못했습니다. 이미지 서버의 접근 제한 또는 네트워크 문제일 수 있습니다. 잠시 후 다시 시도해 주세요.', 'Could not save PNG. An image server may block access, or the network may be unavailable. Please try again.');
     } finally { isExportingPng = false; renderPng(); }
   };
-  button.onclick = () => { snapshot = getCurrent(); if (!snapshot.count) return; render(); resetMobileZoom(); dialog.showModal(); };
+  button.onclick = () => { snapshot = getCurrent(); if (!snapshot.count) return; render(); resetMobileZoom(); window.dispatchEvent(new Event('modal-open')); dialog.showModal(); };
   close.onclick = () => dialog.close(); dialog.addEventListener('close', clear);
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   subscribeLanguage(render); render();

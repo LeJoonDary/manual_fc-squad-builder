@@ -140,6 +140,7 @@ export function createLegalModal() {
     if (!dialog.open) {
       returnFocus = document.activeElement;
       previousOverflow = document.body.style.overflow;
+      window.dispatchEvent(new Event('modal-open'));
       dialog.showModal();
       document.body.style.overflow = 'hidden';
     }

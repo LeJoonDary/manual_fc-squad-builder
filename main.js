@@ -46,7 +46,7 @@ import { createSquadSlots } from './components/SquadSlots.js';
 import { preloadImages, preloadCardImages } from './utils/preloadImages.ts';
 import { createAlternativePlayerModal } from './components/AlternativePlayerModal.js';
 import { createMobileFiltersToggle } from './components/MobileFiltersToggle.js';
-import { resetMobileZoom } from './utils/mobileZoom.js';
+import { createPitchZoom, resetMobileZoom } from './utils/mobileZoom.js';
 import { fetchModalPlayerPage, MODAL_PAGE_SIZE } from './utils/modalPlayers.js';
 import { loadPlayerDetail } from './utils/playerCatalog.js';
 import { createPlayerPagination, PLAYER_PAGE_SIZE } from './utils/playerPagination.js';
@@ -79,13 +79,9 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   });
 }
 
+window.addEventListener('modal-open', resetMobileZoom);
 document.addEventListener('click', event => {
-  if (event.target.closest('button, select, .player-option, .browser-player-card, .slot, [role="button"]')) {
-    resetMobileZoom();
-  }
-}, true);
-document.addEventListener('change', event => {
-  if (event.target.matches('select')) resetMobileZoom();
+  if (event.target.closest('button, select, .player-option, .browser-player-card, .slot, [role="button"]')) resetMobileZoom();
 }, true);
 
 startLanguageSync();
@@ -261,6 +257,8 @@ const alternativeModal = createAlternativePlayerModal({
   },
 });
 function openSwapModal(position, currentCard) {
+  resetMobileZoom();
+  window.dispatchEvent(new Event('modal-open'));
   if (!currentCard) return;
   alternativeModal.open(position, currentCard);
 }
@@ -312,6 +310,8 @@ initialFormation.slots.forEach(({ position, x, y }) => {
   slot.setAttribute('aria-label', `Select ${formatSlotPosition(position)}`);
 });
 const pitchFrame = document.querySelector('.pitch-scroll');
+const pitchZoom = createPitchZoom(pitchFrame);
+window.addEventListener('pitch-zoom-reset', () => pitchZoom.reset());
 const squadWorkspace = document.querySelector('.squad-workspace');
 squadWorkspace.addEventListener('click', event => {
   if (squadWorkspace.getAttribute('aria-busy') === 'true') { event.preventDefault(); event.stopPropagation(); }
@@ -1648,6 +1648,8 @@ subscribeLanguage(() => {
 });
 
 async function openPlayerModal(slot, allowReplace = false) {
+  resetMobileZoom();
+  window.dispatchEvent(new Event('modal-open'));
   if (!allowReplace && isSquadSlotLocked(squad[slot.dataset.position])) return;
   activeSlot = slot; myEvos = false;
   modalAffiliation.reset();
@@ -1658,7 +1660,8 @@ async function openPlayerModal(slot, allowReplace = false) {
   modalPlayerSearchClear.hidden = true;
   setModalPositionMode('all');
   const position = slot.dataset.position;
-  resetMobileZoom(modal);
+  resetMobileZoom();
+  window.dispatchEvent(new Event('modal-open'));
   modal.hidden = false;
   modalTitle.textContent = `Select ${formatSlotPosition(position)}`;
   modalDescription.textContent = `Loading ${position} players…`;
@@ -2077,6 +2080,8 @@ function resetSlot(slot, shouldUpdate = true) {
 }
 
 function openPitchDetail(slot) {
+  resetMobileZoom();
+  window.dispatchEvent(new Event('modal-open'));
   pitchTouchDrag?.cancel();
   const position = slot.dataset.position;
   const entry = squad[position]; if (!entry?.card) return;
@@ -2279,7 +2284,8 @@ function clearAllPlayers() {
 }
 
 function openManagerModal() {
-  resetMobileZoom(managerModal);
+  resetMobileZoom();
+  window.dispatchEvent(new Event('modal-open'));
   managerLeagueSelect.value = managerState?.leagueId ?? '';
   managerNationSelect.value = managerState?.nationId ?? '';
   renderSearchableSelect(managerLeagueSelect, affiliationCatalog.leagues);

@@ -62,6 +62,8 @@ export function createPlayerDetailModal({
     frame.allowFullscreen = true;
     frame.referrerPolicy = 'strict-origin-when-cross-origin';
     reviewDialog.querySelector('.youtube-review-video').replaceChildren(frame);
+    resetMobileZoom();
+    window.dispatchEvent(new Event('modal-open'));
     reviewDialog.showModal();
     reviewDialog.querySelector('button').focus();
   }
@@ -85,7 +87,8 @@ export function createPlayerDetailModal({
     const requestId = ++playerDetailRequest;
     selectedPlayer = card;
     renderPlayerDetail(card);
-    resetMobileZoom(playerDetailModal);
+    resetMobileZoom();
+    window.dispatchEvent(new Event('modal-open'));
     playerDetailModal.hidden = false;
     playerDetailModal.querySelector('.player-detail-panel').scrollTop = 0;
     document.querySelector('#player-detail-close').focus();

@@ -1,39 +1,69 @@
-// DOM-modal lifecycle equivalent of an effect: retain the original viewport
-// across overlapping modals, and restore it after the last one closes/removes.
-import { syncModalScrollLock } from './modalScrollLock.js';
-let originalContent = null, restoreTimer, restoreMeta;
-export function restoreMobileZoom() {
-  clearTimeout(restoreTimer);
-  if (restoreMeta?.isConnected && originalContent !== null) restoreMeta.setAttribute('content', originalContent);
-  originalContent = null;
-  restoreMeta = null;
+// Reset the pitch-only zoom before opening overlays. Browser-level zoom is disabled in the viewport metadata.
+const MIN_SCALE = 1;
+const MAX_SCALE = 2.2;
+
+export function createPitchZoom(root) {
+  if (!root) return { reset() {}, destroy() {} };
+  const layer = root.querySelector('.pitch-zoom-layer');
+  if (!layer) return { reset() {}, destroy() {} };
+  let scale = 1, x = 0, y = 0, gesture = null;
+  const render = () => { layer.style.transform = `translate(${x}px, ${y}px) scale(${scale})`; };
+  const reset = () => { scale = 1; x = 0; y = 0; gesture = null; render(); };
+  const distance = touches => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+  const center = touches => ({ x: (touches[0].clientX + touches[1].clientX) / 2, y: (touches[0].clientY + touches[1].clientY) / 2 });
+  const start = event => {
+    if (window.innerWidth >= 768 || !root.contains(event.target)) return;
+    if (event.touches.length >= 2) {
+      const mid = center(event.touches);
+      gesture = { mode: 'pinch', distance: distance(event.touches), scale, x, y, mid };
+    } else if (scale > MIN_SCALE && !event.target.closest('button, a, input, select, summary, [role="button"]')) {
+      const t = event.touches[0]; gesture = { mode: 'pan', startX: t.clientX, startY: t.clientY, x, y };
+    }
+  };
+  const move = event => {
+    if (!gesture || !root.contains(event.target)) return;
+    if (gesture.mode === 'pinch' && event.touches.length >= 2) {
+      if (event.cancelable) event.preventDefault();
+      const mid = center(event.touches);
+      scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, gesture.scale * distance(event.touches) / Math.max(1, gesture.distance)));
+      x = gesture.x + (mid.x - gesture.mid.x); y = gesture.y + (mid.y - gesture.mid.y);
+      if (scale === MIN_SCALE) { x = 0; y = 0; }
+      render();
+    } else if (gesture.mode === 'pan' && event.touches.length === 1) {
+      if (event.cancelable) event.preventDefault();
+      x = gesture.x + event.touches[0].clientX - gesture.startX;
+      y = gesture.y + event.touches[0].clientY - gesture.startY;
+      render();
+    }
+  };
+  const end = () => { gesture = null; };
+  const wheel = event => {
+    if (window.innerWidth >= 768 || !root.contains(event.target) || !event.ctrlKey) return;
+    event.preventDefault(); scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale * (event.deltaY < 0 ? 1.08 : 1 / 1.08)));
+    if (scale === MIN_SCALE) { x = 0; y = 0; } render();
+  };
+  root.addEventListener('touchstart', start, { passive: true });
+  root.addEventListener('touchmove', move, { passive: false });
+  root.addEventListener('touchend', end, { passive: true });
+  root.addEventListener('touchcancel', end, { passive: true });
+  root.addEventListener('wheel', wheel, { passive: false });
+  const media = window.matchMedia?.('(min-width: 768px)');
+  media?.addEventListener?.('change', event => { if (event.matches) reset(); });
+  render();
+  return { reset, destroy() {
+    root.removeEventListener('touchstart', start); root.removeEventListener('touchmove', move);
+    root.removeEventListener('touchend', end); root.removeEventListener('touchcancel', end);
+    root.removeEventListener('wheel', wheel); reset();
+  } };
+}
+
+export function finishMobileModalClose(modal) {
+  void modal;
 }
 export function releaseMobileZoom(modal) {
   void modal;
 }
-export function finishMobileModalClose(modal) {
-  releaseMobileZoom(modal);
-  syncModalScrollLock();
-  if (window.innerWidth < 768 || navigator.maxTouchPoints > 0) {
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    requestAnimationFrame(() => {
-      if (syncModalScrollLock()) return;
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-      void document.documentElement.offsetHeight;
-    });
-  }
-}
-export function resetMobileZoom(modal = document.body) {
-  if (window.innerWidth >= 768) return;
-  if (!window.visualViewport || window.visualViewport.scale <= 1.01) return;
-  const meta = document.querySelector('meta[name="viewport"]');
-  if (!meta) return;
-  clearTimeout(restoreTimer);
-  if (originalContent === null) { originalContent = meta.getAttribute('content'); restoreMeta = meta; }
-  const original = originalContent;
-  meta.setAttribute('content', `${original}, maximum-scale=1.0`);
-  restoreTimer = setTimeout(() => {
-    if (meta.isConnected && meta.getAttribute('content') === `${original}, maximum-scale=1.0`) meta.setAttribute('content', original);
-    originalContent = null; restoreMeta = null;
-  }, 150);
+export function resetMobileZoom() {
+  document.querySelector('.pitch-zoom-layer')?.style.setProperty('transform', 'translate(0px, 0px) scale(1)');
+  window.dispatchEvent(new CustomEvent('pitch-zoom-reset'));
 }

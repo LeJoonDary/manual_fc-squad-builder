@@ -90,7 +90,7 @@ export function createAlternativePlayerModal({ load, select, renderCard, getIncl
     async open(nextPosition, nextCard) {
       closeCleaned = false;
       invalidate(); position = nextPosition; currentCard = nextCard; sort = 'maintain_chem'; slotMaxPrice = undefined; priceSelection = undefined;
-      renderControls(); resetMobileZoom(dialog); if (!dialog.open) dialog.showModal();
+      renderControls(); resetMobileZoom(); window.dispatchEvent(new Event('modal-open')); if (!dialog.open) dialog.showModal();
       await refresh();
     },
   };

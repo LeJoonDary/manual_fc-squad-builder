@@ -36,6 +36,7 @@ export function createSwapConflictModal({ rebuild }) {
         message.textContent = `Your squad already contains ${kind === 'Icon' ? 'an' : 'a'} ${kind} card. To apply the 'Exclude ${kind === 'Hero' ? 'Heroes' : 'Icons'}' rule, please re-run [Auto Build Squad] or replace the ${kind} card first.`;
         body.append(message);
       }
+      window.dispatchEvent(new Event('modal-open'));
       dialog.showModal();
     },
   };

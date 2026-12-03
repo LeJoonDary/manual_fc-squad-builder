@@ -275,6 +275,8 @@ h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.4rem); }
 .chemistry-icon-badge { display: inline-flex; align-items: center; justify-content: center; min-height: 24px; border: 1px solid rgba(255,212,59,.42); border-radius: 999px; padding: 0 9px; color: #ffe68b; background: rgba(255,212,59,.09); font-size: .61rem; font-weight: 900; white-space: nowrap; }
 .chemistry-empty { margin: 5px 4px 0; border: 1px dashed rgba(255,255,255,.1); border-radius: 9px; padding: 12px 10px; color: #71829d; font-size: .65rem; text-align: center; }
 .pitch { position: relative; box-sizing: border-box; min-height: 860px; overflow: hidden; border: 4px solid rgba(255,255,255,.9); border-radius: 18px; padding-bottom: 32px; background: repeating-linear-gradient(90deg, #118b55 0 9%, #0d7d4a 9% 18%); box-shadow: 0 20px 60px #020713; }
+.pitch-zoom-layer { position: absolute; inset: 0; width: 100%; height: 100%; transform: translate(0px, 0px) scale(1); transform-origin: 50% 50%; touch-action: none; will-change: transform; }
+@media (min-width: 768px) { .pitch-zoom-layer { transform: none !important; touch-action: auto; will-change: auto; } }
 .pitch::before, .pitch::after { content: ''; position: absolute; left: 50%; transform: translateX(-50%); border: 3px solid rgba(255,255,255,.82); pointer-events: none; }
 .pitch::before { top: 0; width: 27%; height: 12%; border-top: 0; }
 .pitch::after { top: 42%; width: 130px; height: 130px; border-radius: 50%; }
