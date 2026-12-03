@@ -2559,6 +2559,64 @@ body.is-squad-active .app-header { position: sticky; top: 0; flex: none; width: 
   #detailed-stats-form .stats-filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
+@media (max-width: 700px) {
+  .players-filters #stats-filter-options {
+    top: max(12px, env(safe-area-inset-top));
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 12px;
+    display: flex;
+    width: auto;
+    max-width: none;
+    max-height: 70vh;
+    max-height: 70dvh;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #detailed-stats-form {
+    display: flex;
+    min-height: 0;
+    max-height: none;
+    flex: 1 1 auto;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #detailed-stats-form .stats-filter-grid {
+    display: grid;
+    min-height: 0;
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #detailed-stats-form .stats-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    background: #102039;
+  }
+  .accele-type-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .accele-type-grid button {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+
 /* Club names stay raw; league metadata disambiguates the displayed options. */
 .club-option-label { display: flex; flex-direction: column; min-width: 0; text-align: left; gap: 2px; }
 .club-option-league { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; color: #94a3b8; font-weight: 400; }
