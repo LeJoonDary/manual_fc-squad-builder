@@ -2,44 +2,35 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { resetMobileZoom, restoreMobileZoom } from './mobileZoom.js';
 const original = 'width=device-width, initial-scale=1.0, viewport-fit=cover';
-function setup(width = 390) {
+function setup(width = 390, scale = 1.5) {
   vi.stubGlobal('innerWidth', width);
+  vi.stubGlobal('navigator', { maxTouchPoints: 0 });
+  vi.stubGlobal('visualViewport', { scale });
   document.head.innerHTML = `<meta name="viewport" content="${original}">`;
   document.body.innerHTML = '<div hidden></div><dialog></dialog>';
   return [document.querySelector('meta'), ...document.body.children];
 }
 afterEach(() => { restoreMobileZoom(); vi.unstubAllGlobals(); document.head.replaceChildren(); document.body.replaceChildren(); });
-it('clamps on opening and restores exactly after the last overlapping modal closes', async () => {
-  const [meta, picker, replacement] = setup();
-  resetMobileZoom(picker); picker.hidden = false;
-  expect(meta.content).toBe('width=device-width, initial-scale=1.0, maximum-scale=1.0');
-  resetMobileZoom(replacement); replacement.open = true;
-  picker.hidden = true; await Promise.resolve();
-  expect(meta.content).toContain('maximum-scale=1.0');
-  replacement.open = false; await Promise.resolve();
-  expect(meta.content).toBe(original + ', user-scalable=yes');
-  resetMobileZoom(picker); picker.hidden = false;
-  picker.remove(); await Promise.resolve();
-  expect(meta.content).toBe(original + ', user-scalable=yes');
-});
-it('restores on cleanup and page exit', () => {
+it('only clamps an already zoomed viewport and restores the exact content after 150ms', async () => {
+  vi.useFakeTimers();
   const [meta, picker] = setup();
-  resetMobileZoom(picker); picker.hidden = false;
-  restoreMobileZoom(); expect(meta.content).toBe(original + ', user-scalable=yes');
   resetMobileZoom(picker);
-  window.dispatchEvent(new Event('pagehide')); expect(meta.content).toBe(original + ', user-scalable=yes');
+  expect(meta.content).toBe(`${original}, maximum-scale=1.0`);
+  await vi.advanceTimersByTimeAsync(150);
+  expect(meta.content).toBe(original);
+  vi.useRealTimers();
+});
+it('does not change the viewport when scale is at or below 1.01', () => {
+  const [meta, picker] = setup(390, 1.01);
+  resetMobileZoom(picker);
+  expect(meta.content).toBe(original);
 });
 it.each([768, 1440])('leaves desktop viewport unchanged at %ipx', width => {
   const [meta, picker] = setup(width);
-  resetMobileZoom(picker); picker.hidden = false;
+  resetMobileZoom(picker);
   expect(meta.content).toBe(original);
 });
-it('supports larger touch devices and missing viewport tags', () => {
-  const [meta, picker] = setup(1024);
-  vi.stubGlobal('navigator', { maxTouchPoints: 1 });
-  resetMobileZoom(picker); picker.hidden = false;
-  expect(meta.content).toContain('maximum-scale=1.0');
-  restoreMobileZoom(); meta.remove();
+it('does nothing without a viewport meta element', () => {
+  const [, picker] = setup(); document.querySelector('meta[name="viewport"]').remove();
   expect(() => resetMobileZoom(picker)).not.toThrow();
-  vi.restoreAllMocks();
 });

@@ -79,6 +79,15 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   });
 }
 
+document.addEventListener('click', event => {
+  if (event.target.closest('button, select, .player-option, .browser-player-card, .slot, [role="button"]')) {
+    resetMobileZoom();
+  }
+}, true);
+document.addEventListener('change', event => {
+  if (event.target.matches('select')) resetMobileZoom();
+}, true);
+
 startLanguageSync();
 mountDomTranslations();
 mountLanguageToggle(document.getElementById('language-control'));
@@ -2270,6 +2279,7 @@ function clearAllPlayers() {
 }
 
 function openManagerModal() {
+  resetMobileZoom(managerModal);
   managerLeagueSelect.value = managerState?.leagueId ?? '';
   managerNationSelect.value = managerState?.nationId ?? '';
   renderSearchableSelect(managerLeagueSelect, affiliationCatalog.leagues);
