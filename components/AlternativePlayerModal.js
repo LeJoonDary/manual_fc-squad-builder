@@ -52,8 +52,15 @@ export function createAlternativePlayerModal({ load, select, renderCard, getIncl
     const spinner = document.createElement('span'); spinner.className = 'alternative-spinner'; spinner.setAttribute('aria-hidden', 'true');
     loading.append(spinner, document.createTextNode(text('맞춤 추천 선수를 찾는 중…', 'Finding recommended players…'))); results.replaceChildren(loading);
     try {
-      const suggestions = await load(position, request.signal, currentCard, selectedState);
+      const loaded = await load(position, request.signal, currentCard, selectedState);
       if (request.signal.aborted) return;
+      const suggestions = Array.isArray(loaded) ? loaded : loaded?.suggestions ?? [];
+      if (!Array.isArray(suggestions)) throw new Error('Invalid recommendation response.');
+      if (!Array.isArray(loaded) && loaded?.effectiveSort && loaded.effectiveSort !== sort) {
+        sort = loaded.effectiveSort;
+        selectedState.sort = loaded.effectiveSort;
+        renderControls();
+      }
       results.replaceChildren(); results.setAttribute('aria-busy', 'false');
       if (!suggestions.length) results.textContent = text('조건에 맞는 추천 선수가 없습니다. 가격이나 설정을 변경해 보세요.', 'No recommendations match. Try changing the price or settings.');
       let offset = 0, selecting = false;

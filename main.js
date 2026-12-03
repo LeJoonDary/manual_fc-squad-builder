@@ -70,10 +70,27 @@ import { mountAutoBuildSettings } from './components/AutoBuildSettings.jsx';
 import { autoBuildManagerState } from './utils/autoBuildUi.js';
 import { createLegalModal } from './components/LegalModal.js';
 import { mountAnalytics } from './components/Analytics.jsx';
+import { migrateRecommendationState } from './utils/recommendationStateMigration.js';
+
+migrateRecommendationState();
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  const reloadGuardKey = 'metaxi_sw_controller_reloaded_v1';
+  let reloadedForControllerChange = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloadedForControllerChange) return;
+    reloadedForControllerChange = true;
+    try {
+      if (sessionStorage.getItem(reloadGuardKey) === '1') return;
+      sessionStorage.setItem(reloadGuardKey, '1');
+    } catch { /* The in-memory guard still prevents repeated reloads this page. */ }
+    window.location.reload();
+  });
+  window.addEventListener('pageshow', () => {
+    try { sessionStorage.removeItem(reloadGuardKey); } catch { /* Optional loop guard. */ }
+  }, { once: true });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch((err) => {
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch((err) => {
       console.log('SW registration failed: ', err);
     });
   });
@@ -235,7 +252,16 @@ const alternativeModal = createAlternativePlayerModal({
   },
   async load(position, signal, currentCard, controls) {
     replacementSnapshot = getSquadSnapshot();
-    const rows = await getRecommendedPlayersForSlot(supabase, replacementOptions(position, controls), undefined, signal);
+    let rows = await getRecommendedPlayersForSlot(supabase, replacementOptions(position, controls), undefined, signal);
+    if (!rows.length && controls.sort !== 'all_meta') {
+      rows = await getRecommendedPlayersForSlot(supabase,
+        replacementOptions(position, { ...controls, sort: 'all_meta' }), undefined, signal);
+      if (rows.length) {
+        return { effectiveSort: 'all_meta', suggestions: rows.map(row => ({ ...row, card: {
+          ...normalizeBrowserPlayerCard(row.card), meta_score: row.metaScore, score_position: position,
+        } })) };
+      }
+    }
     return rows.map(row => ({ ...row, card: { ...normalizeBrowserPlayerCard(row.card),
       meta_score: row.metaScore, score_position: position } }));
   },
@@ -261,6 +287,8 @@ const alternativeModal = createAlternativePlayerModal({
   },
 });
 function openSwapModal(position, currentCard) {
+  migrateRecommendationState();
+  specialCardsPreference.hydrate();
   resetMobileZoom();
   window.dispatchEvent(new Event('modal-open'));
   if (!currentCard) return;
@@ -1787,7 +1815,19 @@ async function loadSlotRecommendations() {
   playerList.replaceChildren(loading);
   modalDescription.textContent = recommendationText('현재 스쿼드 기준 추천', 'Recommendations for your current squad');
   try {
-    const rows = await getRecommendedPlayersForEmptySlot(supabase, recommendationOptions(), undefined, modalAbort.signal);
+    let rows = await getRecommendedPlayersForEmptySlot(supabase, recommendationOptions(), undefined, modalAbort.signal);
+    // A previously selected chemistry-only tab can become incompatible with
+    // newer data. Recover once with the broad default before showing an empty
+    // result, and persist that fallback so the next visit starts healthy.
+    if (!rows.length && recommendationSort !== 'all_meta') {
+      rows = await getRecommendedPlayersForEmptySlot(supabase,
+        { ...recommendationOptions(), sort: 'all_meta' }, undefined, modalAbort.signal);
+      if (rows.length) {
+        recommendationSort = 'all_meta';
+        emptySlotTabs.select('all_meta', lockedSquadCount());
+        renderRecommendationControls();
+      }
+    }
     if (requestId !== modalRequest || modal.hidden) return;
     recommendationRows = new Map(rows.map(row => [String(row.card.id), row]));
     renderPlayerList(rows.map(row => {
@@ -1806,6 +1846,9 @@ subscribeLanguage(() => {
 });
 
 async function openPlayerModal(slot, allowReplace = false) {
+  migrateRecommendationState();
+  emptySlotTabs.restore();
+  specialCardsPreference.hydrate();
   resetMobileZoom();
   window.dispatchEvent(new Event('modal-open'));
   if (!allowReplace && isSquadSlotLocked(squad[slot.dataset.position])) return;
@@ -3223,6 +3266,70 @@ function restoreFilterControls() {
   if (tacticalPlaystylesStatus === 'ready') renderPlaystyleFilterButtons(tacticalPlaystylesList);
 }
 
+const isRecord = value => !!value && typeof value === 'object' && !Array.isArray(value);
+const savedSlotPositions = new Set(FORMATIONS.flatMap(formation => formation.slots.map(slot => slot.position)));
+function restoreCompatibleRecommendationSettings(advanced) {
+  if (!isRecord(advanced)) return;
+  const validSlotMap = source => isRecord(source) ? source : {};
+  for (const [key, target] of Object.entries({
+    tacticalSlotRoles, tacticalSlotPlaystyles, tacticalSlotStars,
+    tacticalSlotPhysical, tacticalSlotStats,
+  })) {
+    const source = validSlotMap(advanced[key]);
+    for (const [position, value] of Object.entries(source)) {
+      if (!savedSlotPositions.has(position)) continue;
+      if (key === 'tacticalSlotRoles') {
+        if (value === null) { target[position] = null; continue; }
+        if (Array.isArray(value) && value.every(role => isRecord(role)
+          && typeof role.name === 'string' && role.name.trim()
+          && Number.isInteger(role.minLevel) && role.minLevel >= 1 && role.minLevel <= 2)) {
+          target[position] = value;
+        } else target[position] = [];
+      } else if (key === 'tacticalSlotPlaystyles') {
+        if (Array.isArray(value) && value.every(item => isRecord(item)
+          && ['string', 'number'].includes(typeof item.id) && String(item.id).trim()
+          && typeof item.name === 'string' && typeof item.isPlus === 'boolean')) target[position] = value;
+      } else if (key === 'tacticalSlotStars') {
+        if (!isRecord(value)) continue;
+        const stars = {};
+        for (const star of ['minSm', 'minWf']) {
+          if (Number.isInteger(value[star]) && value[star] >= 1 && value[star] <= 5) stars[star] = value[star];
+        }
+        if (Object.keys(stars).length) target[position] = stars;
+      } else if (key === 'tacticalSlotPhysical') {
+        if (!isRecord(value)) continue;
+        const physical = {};
+        for (const field of ['acceleTypes', 'bodyTypes']) {
+          if (Array.isArray(value[field]) && value[field].every(item => typeof item === 'string')) physical[field] = value[field];
+        }
+        for (const field of ['preferredFoot', 'gender']) {
+          if (typeof value[field] === 'string') physical[field] = value[field];
+        }
+        for (const field of ['minHeight', 'maxHeight', 'minWeight', 'maxWeight']) {
+          const number = Number(value[field]);
+          if (value[field] !== '' && value[field] != null && Number.isFinite(number)) physical[field] = number;
+        }
+        if (countPhysicalRequirements(physical)) target[position] = physical;
+      } else if (key === 'tacticalSlotStats' && isRecord(value)) {
+        const stats = {};
+        for (const stat of STAT_KEYS) {
+          const range = value[stat];
+          if (!isRecord(range)) continue;
+          const clean = {};
+          for (const bound of ['min', 'max']) {
+            if (range[bound] === '' || range[bound] == null) continue;
+            const number = Number(range[bound]);
+            if (Number.isInteger(number) && number >= 0 && number <= 99) clean[bound] = number;
+          }
+          if (clean.min != null && clean.max != null && clean.min > clean.max) continue;
+          if (Object.keys(clean).length) stats[stat] = clean;
+        }
+        if (activeStats(stats).length) target[position] = stats;
+      }
+    }
+  }
+}
+
 // Invoked once by the React controls' mount effect, after DOM setup is complete.
 function initializeAutoResume() {
   return resumePromise ??= (async () => {
@@ -3239,16 +3346,19 @@ function initializeAutoResume() {
           const advanced = saved.advancedSettings;
           const defaults = createDefaultFilters();
           for (const [key, fallback] of Object.entries(defaults)) {
-            const value = advanced.filters?.[key];
+            let value = advanced.filters?.[key];
+            if (key === 'selectedRoles') {
+              value = Array.isArray(value) ? value.filter(role => isRecord(role)
+                && typeof role.name === 'string' && role.name.trim()
+                && typeof role.position === 'string' && savedSlotPositions.has(role.position)
+                && Number.isInteger(role.level) && role.level >= 1 && role.level <= 2) : [];
+            }
             filters[key] = fallback instanceof Set ? new Set(Array.isArray(value) ? value : [])
               : Array.isArray(fallback) ? (Array.isArray(value) ? value : fallback)
               : fallback && typeof fallback === 'object' ? { ...fallback, ...(value && typeof value === 'object' ? value : {}) }
               : value ?? fallback;
           }
-          for (const [key, target] of Object.entries({ tacticalSlotRoles, tacticalSlotPlaystyles, tacticalSlotStars, tacticalSlotPhysical, tacticalSlotStats })) {
-            const value = advanced[key];
-            if (value && typeof value === 'object' && !Array.isArray(value)) Object.assign(target, value);
-          }
+          restoreCompatibleRecommendationSettings(advanced);
           managerState = saved.manager; targetBudget = saved.budget;
           targetBudgetInput.value = targetBudget ? formatBudgetNumber(targetBudget) : '';
           applyFormation(saved.formation, saved.players);
