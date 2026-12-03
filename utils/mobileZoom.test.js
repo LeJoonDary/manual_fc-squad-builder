@@ -4,7 +4,9 @@ import { createPitchZoom, resetMobileZoom } from './mobileZoom.js';
 afterEach(() => { vi.unstubAllGlobals(); document.body.replaceChildren(); });
 function setup(width = 390) {
   vi.stubGlobal('innerWidth', width);
-  document.body.innerHTML = '<div class="pitch-scroll"><div class="pitch-zoom-layer"><div class="pitch-grass"></div><button class="slot">card</button></div></div>';
+  document.body.innerHTML = '<div class="pitch-scroll" style="width: 300px; height: 400px"><div class="pitch-zoom-layer"><div class="pitch-grass"></div><button class="slot">card</button></div></div>';
+  const root = document.querySelector('.pitch-scroll');
+  root.getBoundingClientRect = () => ({ width: 300, height: 400 });
   return document.querySelector('.pitch-scroll');
 }
 function touches(points) { return points.map(([clientX, clientY], identifier) => ({ clientX, clientY, identifier })); }
@@ -44,4 +46,38 @@ it('prevents only active pinch/pan gestures and restores vertical scroll at 1x',
 it('does not alter desktop pitch behavior', () => {
   const root = setup(1024); const zoom = createPitchZoom(root);
   expect(root.querySelector('.pitch-zoom-layer').style.transform).toBe('translate(0px, 0px) scale(1)'); zoom.destroy();
+});
+
+it('clamps pan to the measured edges while retaining 56px lower reach', () => {
+  const root = setup(); const zoom = createPitchZoom(root); const grass = root.querySelector('.pitch-grass');
+  const start = new Event('touchstart', { bubbles: true }); Object.defineProperty(start, 'touches', { value: touches([[10, 10]]) }); grass.dispatchEvent(start);
+  // Move to the pan bounds at the initial scale > 1 from a simulated zoomed transform.
+  const layer = root.querySelector('.pitch-zoom-layer');
+  // Use the exposed zoom gesture to set scale, then extreme pan motion remains bounded.
+  const pinchStart = new Event('touchstart', { bubbles: true }); Object.defineProperty(pinchStart, 'touches', { value: touches([[0, 0], [20, 0]]) }); grass.dispatchEvent(pinchStart);
+  const pinchMove = new Event('touchmove', { bubbles: true, cancelable: true }); Object.defineProperty(pinchMove, 'touches', { value: touches([[-30, 0], [70, 0]]) }); grass.dispatchEvent(pinchMove);
+  const pinchEnd = new Event('touchend', { bubbles: true }); Object.defineProperty(pinchEnd, 'touches', { value: [] }); grass.dispatchEvent(pinchEnd);
+  const panStart = new Event('touchstart', { bubbles: true }); Object.defineProperty(panStart, 'touches', { value: touches([[10, 10]]) }); grass.dispatchEvent(panStart);
+  const panMove = new Event('touchmove', { bubbles: true, cancelable: true }); Object.defineProperty(panMove, 'touches', { value: touches([[1000, 1000]]) }); grass.dispatchEvent(panMove);
+  expect(layer.style.transform).toBe('translate(0px, 0px) scale(2.2)');
+  expect(root.style.touchAction).toBe('none'); zoom.destroy();
+});
+it('releases to page scroll only after 75px overscroll past the lower boundary', () => {
+  vi.useFakeTimers();
+  const root = setup(); root.getBoundingClientRect = () => ({ width: 300, height: 400 });
+  const zoom = createPitchZoom(root); const grass = root.querySelector('.pitch-grass');
+  const scrollBy = vi.fn(); vi.stubGlobal('scrollBy', scrollBy);
+  const start = points => { const e = new Event('touchstart', { bubbles: true }); Object.defineProperty(e, 'touches', { value: touches(points) }); grass.dispatchEvent(e); };
+  const move = points => { const e = new Event('touchmove', { bubbles: true, cancelable: true }); Object.defineProperty(e, 'touches', { value: touches(points) }); grass.dispatchEvent(e); return e; };
+  const end = points => { const e = new Event('touchend', { bubbles: true }); Object.defineProperty(e, 'touches', { value: touches(points) }); grass.dispatchEvent(e); };
+  start([[0, 0], [20, 0]]); move([[-30, 0], [70, 0]]); end([]); // Zoom to 2.2x.
+  start([[100, 100]]); move([[100, -800]]); // Reach the lower pan edge, but do not yet release.
+  const small = move([[100, -850]]);
+  expect(small.defaultPrevented).toBe(true); expect(scrollBy).not.toHaveBeenCalled();
+  move([[100, -930]]);
+  expect(root.querySelector('.pitch-zoom-layer').style.transform).toBe('translate(0px, 0px) scale(1)');
+  expect(root.style.touchAction).toBe('pan-y');
+  expect(scrollBy).toHaveBeenCalledWith({ top: 140, behavior: 'smooth' });
+  move([[100, -1000]]); expect(root.querySelector('.pitch-zoom-layer').style.transform).toContain('scale(1)');
+  end([]); zoom.destroy(); vi.useRealTimers();
 });
