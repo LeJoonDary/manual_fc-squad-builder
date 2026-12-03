@@ -13,6 +13,7 @@ export const uiTranslations: Record<string, string> = {
   'Left': '왼발', 'Right': '오른발', 'Male': '남성', 'Female': '여성',
   'Height (cm)': '신장 (cm)', 'Weight (kg)': '체중 (kg)',
   'Clear All': '전체 초기화',
+  'Close detailed stats': '세부 스탯 닫기',
   'Any': '제한 없음', 'All': '전체', 'None': '없음', 'Optional': '선택 사항', 'From': '최소', 'To': '최대',
   'Min': '최소', 'Max': '최대', 'Exclude': '제외', 'Remove': '해제', 'Clear': '비우기', 'Overwrite': '덮어쓰기',
   'Try Again': '다시 시도', 'Load More': '더 보기', 'Loading…': '불러오는 중…', 'Loading...': '불러오는 중...',

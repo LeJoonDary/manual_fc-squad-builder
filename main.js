@@ -156,6 +156,10 @@ const maxAgeInput = document.querySelector('#max-age');
 const nationFilter = document.querySelector('#nation-filter');
 const leagueFilter = document.querySelector('#league-filter');
 const clubFilter = document.querySelector('#club-filter');
+let mobileStatsOverlay = null;
+let mobileStatsSheet = null;
+let mobileStatsFormHome = null;
+let mobileStatsPreviousOverflow = null;
 renderStatInputs(document.querySelector('.stats-filter-grid'));
 // Vanilla DOM 구조에서 <FilterBar /> 마운트와 동일한 역할을 합니다.
 // 검색 헤더 바로 아래, 선수 그리드 바로 위에 기존 필터 DOM을 배치합니다.
@@ -589,6 +593,7 @@ document.querySelector('#detailed-stats-form').addEventListener('submit', event 
   document.querySelector('#stats-validation').textContent = '';
   searchPlayers();
   const statsPanel = document.querySelector('[data-filter-section="stats"]');
+  closeMobileStatsSheet();
   statsPanel.classList.remove('is-command-open');
   const statsTrigger = statsPanel.querySelector('[data-filter-accordion]');
   statsTrigger.setAttribute('aria-expanded', 'false');
@@ -677,6 +682,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 document.addEventListener('pointerdown', (event) => {
+  if (mobileStatsOverlay?.contains(event.target)) return;
   const isInsidePopover = event.composedPath().some((node) => node instanceof Element && node.classList.contains('command-filter'));
   if (!isInsidePopover) closeCommandPopovers();
 });
@@ -894,6 +900,39 @@ function setupFilterCommandBar() {
     content.addEventListener('click', (event) => event.stopPropagation());
   });
 
+  const statsContent = document.querySelector('#stats-filter-options');
+  const statsForm = document.querySelector('#detailed-stats-form');
+  mobileStatsFormHome = document.createComment('mobile-stats-form-home');
+  statsForm.before(mobileStatsFormHome);
+  const overlay = document.createElement('div');
+  overlay.className = 'mobile-stats-overlay';
+  overlay.hidden = true;
+  overlay.innerHTML = '<button type="button" class="mobile-stats-backdrop" aria-label="Close detailed stats"></button><section class="mobile-stats-sheet" role="dialog" aria-modal="true" aria-labelledby="mobile-stats-title"><header class="mobile-stats-header"><h2 id="mobile-stats-title" data-i18n="playerDb.filters.detailedStats">Detailed Stats</h2><button type="button" class="mobile-stats-close" aria-label="Close detailed stats">✕</button></header><nav class="mobile-stats-tabs" aria-label="Stat categories"></nav><div class="mobile-stats-form-mount"></div></section>';
+  mobileStatsOverlay = overlay;
+  mobileStatsSheet = overlay.querySelector('.mobile-stats-sheet');
+  const tabs = overlay.querySelector('.mobile-stats-tabs');
+  const categories = [['ALL', 'ALL'], ['PAC', 'PACE'], ['SHO', 'SHOOTING'], ['PAS', 'PASSING'], ['DRI', 'DRIBBLING'], ['DEF', 'DEFENDING'], ['PHY', 'PHYSICAL'], ['GK', 'GOALKEEPING']];
+  categories.forEach(([label, group], index) => {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'mobile-stats-tab'; button.textContent = label;
+    button.dataset.statGroup = group; button.setAttribute('aria-pressed', String(index === 0));
+    button.addEventListener('click', () => {
+      tabs.querySelectorAll('.mobile-stats-tab').forEach(tab => tab.setAttribute('aria-pressed', String(tab === button)));
+      document.querySelectorAll('#detailed-stats-form .detailed-stat-group').forEach(section => {
+        section.hidden = group !== 'ALL' && section.dataset.statGroup !== group;
+      });
+      document.querySelector('#detailed-stats-form .stats-filter-grid').scrollTop = 0;
+    });
+    tabs.append(button);
+  });
+  document.body.append(overlay);
+  overlay.querySelector('.mobile-stats-backdrop').addEventListener('click', closeMobileStatsSheet);
+  overlay.querySelector('.mobile-stats-close').addEventListener('click', closeMobileStatsSheet);
+  mobileStatsSheet.addEventListener('pointerdown', event => event.stopPropagation());
+  mobileStatsSheet.addEventListener('click', event => event.stopPropagation());
+  overlay.addEventListener('click', event => { if (event.target === overlay) closeMobileStatsSheet(); });
+  statsForm.querySelectorAll('.detailed-stat-group').forEach(section => { section.dataset.statGroup = section.querySelector('h3').textContent; });
+
   document.querySelectorAll('[data-rating-filter]').forEach((button) => {
     const rating = Number(button.dataset.ratingValue);
     const type = button.dataset.ratingFilter === 'sm' ? 'Skill Moves' : 'Weak Foot';
@@ -910,9 +949,42 @@ function toggleCommandPopover(section) {
   const accordion = document.querySelector(`[data-filter-section="${section}"]`);
   const shouldOpen = !accordion.classList.contains('is-command-open');
   closeCommandPopovers();
+  if (section === 'stats' && shouldOpen && window.matchMedia('(max-width: 767px)').matches) {
+    accordion.classList.add('is-command-open');
+    accordion.querySelector('[data-filter-accordion]').setAttribute('aria-expanded', 'true');
+    openMobileStatsSheet();
+    return;
+  }
   accordion.classList.toggle('is-command-open', shouldOpen);
   accordion.querySelector('[data-filter-accordion]').setAttribute('aria-expanded', String(shouldOpen));
   if (shouldOpen) { fitOpenFilterPopovers(); requestAnimationFrame(fitOpenFilterPopovers); }
+}
+
+function openMobileStatsSheet() {
+  if (!mobileStatsOverlay || !mobileStatsOverlay.hidden) return;
+  const form = document.querySelector('#detailed-stats-form');
+  mobileStatsSheet.querySelector('.mobile-stats-form-mount').append(form);
+  mobileStatsOverlay.hidden = false;
+  mobileStatsPreviousOverflow = [document.documentElement.style.overflow, document.body.style.overflow];
+  document.documentElement.style.overflow = 'hidden';
+  document.body.style.overflow = 'hidden';
+  mobileStatsOverlay.querySelector('.mobile-stats-tab').click();
+  mobileStatsOverlay.querySelector('.mobile-stats-close').focus();
+}
+
+function closeMobileStatsSheet() {
+  if (!mobileStatsOverlay || mobileStatsOverlay.hidden) return;
+  const form = document.querySelector('#detailed-stats-form');
+  if (mobileStatsFormHome?.parentNode) mobileStatsFormHome.parentNode.insertBefore(form, mobileStatsFormHome.nextSibling);
+  mobileStatsOverlay.hidden = true;
+  if (mobileStatsPreviousOverflow) {
+    document.documentElement.style.overflow = mobileStatsPreviousOverflow[0];
+    document.body.style.overflow = mobileStatsPreviousOverflow[1];
+    mobileStatsPreviousOverflow = null;
+  }
+  const panel = document.querySelector('[data-filter-section="stats"]');
+  panel?.classList.remove('is-command-open');
+  panel?.querySelector('[data-filter-accordion]')?.setAttribute('aria-expanded', 'false');
 }
 
 function fitOpenFilterPopovers() {
@@ -924,6 +996,7 @@ function fitOpenFilterPopovers() {
 window.addEventListener('resize', fitOpenFilterPopovers);
 
 function closeCommandPopovers() {
+  closeMobileStatsSheet();
   document.querySelectorAll('.command-filter.is-command-open').forEach((panel) => {
     panel.classList.remove('is-command-open');
     panel.querySelector('[data-filter-accordion]').setAttribute('aria-expanded', 'false');

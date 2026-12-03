@@ -2617,6 +2617,45 @@ body.is-squad-active .app-header { position: sticky; top: 0; flex: none; width: 
   }
 }
 
+@media (max-width: 767px) {
+  .mobile-stats-overlay {
+    position: fixed; inset: 0; z-index: 1000; display: grid; align-items: end; justify-items: center;
+    padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+  }
+  .mobile-stats-overlay[hidden] { display: none; }
+  .mobile-stats-backdrop { position: absolute; inset: 0; width: 100%; border: 0; padding: 0; background: rgb(0 0 0 / 60%); cursor: default; }
+  .mobile-stats-sheet {
+    position: relative; z-index: 1; display: flex; width: 100%; height: 74vh; height: 74dvh;
+    max-height: 82vh; max-height: 82dvh; min-height: 0; flex-direction: column; overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, .25); border-radius: 16px; padding: 10px 12px;
+    color: #e2e8f0; background: #0f172a; box-shadow: 0 -12px 40px rgb(0 0 0 / 35%);
+  }
+  .mobile-stats-header { display: flex; min-height: 36px; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; }
+  .mobile-stats-header h2 { margin: 0; color: #f1f5f9; font-size: 16px; }
+  .mobile-stats-close { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border: 1px solid #334155; border-radius: 10px; color: #e2e8f0; background: #1e293b; font-size: 18px; }
+  .mobile-stats-tabs { display: flex; min-height: 38px; flex: 0 0 auto; gap: 6px; overflow-x: auto; padding: 0 0 8px; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .mobile-stats-tabs::-webkit-scrollbar { display: none; }
+  .mobile-stats-tab { min-width: 42px; min-height: 30px; flex: 0 0 auto; border: 1px solid #334155; border-radius: 999px; padding: 4px 10px; color: #94a3b8; background: #172033; font-size: 11px; font-weight: 800; }
+  .mobile-stats-tab[aria-pressed="true"] { border-color: #34d399; color: #052e25; background: #34d399; }
+  .mobile-stats-form-mount { display: flex; min-height: 0; flex: 1 1 auto; overflow: hidden; }
+  .mobile-stats-form-mount #detailed-stats-form { display: flex; width: 100%; min-height: 0; max-height: none; flex: 1 1 auto; flex-direction: column; overflow: hidden; }
+  .mobile-stats-form-mount #detailed-stats-form .stats-filter-grid { display: grid; min-height: 0; flex: 1 1 auto; grid-template-columns: minmax(0, 1fr); gap: 8px; overflow-x: hidden; overflow-y: auto; padding: 2px 3px 8px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .mobile-stats-form-mount .detailed-stat-group { min-width: 0; padding: 7px; }
+  .mobile-stats-form-mount .detailed-stat-group h3 { margin-bottom: 6px; }
+  .mobile-stats-form-mount .detailed-stat-row { grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 5px; margin: 4px 0; }
+  .mobile-stats-form-mount #stats-validation { flex: 0 0 auto; margin: 0; }
+  .mobile-stats-form-mount .stats-actions { position: static; display: flex; flex: 0 0 auto; gap: 8px; padding: 8px 12px; background: #0f172a; }
+  .mobile-stats-form-mount .stats-actions button { min-height: 38px; flex: 1; padding: 8px 12px; }
+
+  .tactical-playstyles-grid { overflow: visible; padding: 10px; }
+  .tactical-roles-dialog .role-filter-list { overflow: visible; }
+  .tactical-playstyles-category { grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 12px; }
+  .tactical-playstyles-icons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); place-items: center; gap: 8px; overflow: visible; padding: 12px 8px; }
+  .tactical-playstyle-item { display: grid; width: 100%; min-width: 0; place-items: center; overflow: visible; padding: 6px; }
+  .tactical-playstyle-diamond { width: 36px; height: 36px; }
+  .tactical-playstyle-face img { transform: scale(1.25); }
+}
+
 /* Club names stay raw; league metadata disambiguates the displayed options. */
 .club-option-label { display: flex; flex-direction: column; min-width: 0; text-align: left; gap: 2px; }
 .club-option-league { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; color: #94a3b8; font-weight: 400; }
