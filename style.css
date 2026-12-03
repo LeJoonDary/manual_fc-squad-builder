@@ -277,6 +277,12 @@ h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.4rem); }
 .pitch { position: relative; box-sizing: border-box; min-height: 860px; overflow: hidden; border: 4px solid rgba(255,255,255,.9); border-radius: 18px; padding-bottom: 32px; background: repeating-linear-gradient(90deg, #118b55 0 9%, #0d7d4a 9% 18%); box-shadow: 0 20px 60px #020713; }
 .pitch-zoom-layer { position: absolute; inset: 0; width: 100%; height: 100%; transform: translate3d(0px, 0px, 0) scale(1); transform-origin: center center; touch-action: pan-y; }
 @media (min-width: 768px) { .pitch-zoom-layer { transform: none !important; touch-action: auto; } }
+.pitch .slot { contain: layout style; }
+.pitch-scroll[data-pitch-gesturing="true"] .pitch-zoom-layer { will-change: transform; transition: none !important; }
+.pitch-scroll[data-pitch-gesturing="true"] .pitch :is(.slot, .slot-card-body, .card-price-badge, .pitch-chemistry-badge, .pitch-custom-badge, .pitch-card-frame, .ea-card-face, .ea-card-secondary) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
 .pitch::before, .pitch::after { content: ''; position: absolute; left: 50%; transform: translateX(-50%); border: 3px solid rgba(255,255,255,.82); pointer-events: none; }
 .pitch::before { top: 0; width: 27%; height: 12%; border-top: 0; }
 .pitch::after { top: 42%; width: 130px; height: 130px; border-radius: 50%; }

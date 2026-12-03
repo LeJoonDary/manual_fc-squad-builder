@@ -24,7 +24,7 @@ const image = (className: string, url: string, alt: string, priority = false, ea
   if (priority) {
     node.setAttribute('fetchpriority', 'high');
   }
-  if (priority || eager) node.setAttribute('decoding', 'async');
+  node.setAttribute('decoding', 'async');
   node.src = url;
   node.alt = alt;
   node.draggable = false;
