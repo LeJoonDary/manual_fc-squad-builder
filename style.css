@@ -1173,6 +1173,10 @@ body.is-squad-active .app-header-inner { height: 52px; min-height: 0; }
 .swap-rebuild-button:hover { background: #10b981; }
 .alternative-dialog button:focus-visible { outline: 2px solid #34d399; outline-offset: 3px; }
 .alternative-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 16px; }
+.recommendation-empty-state { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px; text-align: center; }
+.recommendation-empty-state .list-message { margin: 0; }
+.recommendation-reset-button { border: 1px solid rgba(52, 211, 153, .45); border-radius: 999px; padding: 7px 12px; color: #d1fae5; background: rgba(16, 185, 129, .14); font-size: 12px; font-weight: 700; cursor: pointer; }
+.recommendation-reset-button:hover { background: rgba(16, 185, 129, .24); }
 @media (min-width: 768px) {
   .swap-player-dialog .alternative-results { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); justify-items: start; }
   .swap-player-dialog .alternative-results > .browser-player-card { width: 100%; max-width: 300px; }

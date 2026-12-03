@@ -3,7 +3,7 @@ import { subscribeLanguage } from '../src/i18n/languageStore';
 import { formatSlotPosition } from '../utils/pitchCardLabels.js';
 import { createRecommendationControls, recommendationText as text } from './RecommendationControls.js';
 
-export function createAlternativePlayerModal({ load, select, renderCard, getIncludeAcquisitionCards, onIncludeAcquisitionCards, onClose, getPriceContext = () => ({ totalBudget: 0, maxPrice: null }) }) {
+export function createAlternativePlayerModal({ load, select, renderCard, getIncludeAcquisitionCards, onIncludeAcquisitionCards, onResetFilters, onClose, getPriceContext = () => ({ totalBudget: 0, maxPrice: null }) }) {
   const dialog = document.createElement('dialog'); dialog.className = 'alternative-dialog swap-player-dialog';
   dialog.setAttribute('aria-labelledby', 'alternative-title');
   const title = document.createElement('h2'); title.id = 'alternative-title';
@@ -62,7 +62,17 @@ export function createAlternativePlayerModal({ load, select, renderCard, getIncl
         renderControls();
       }
       results.replaceChildren(); results.setAttribute('aria-busy', 'false');
-      if (!suggestions.length) results.textContent = text('조건에 맞는 추천 선수가 없습니다. 가격이나 설정을 변경해 보세요.', 'No recommendations match. Try changing the price or settings.');
+      if (!suggestions.length) {
+        const empty = document.createElement('div'); empty.className = 'recommendation-empty-state';
+        const message = document.createElement('p'); message.textContent = text('조건에 맞는 추천 선수가 없습니다. 가격이나 설정을 변경해 보세요.', 'No recommendations match. Try changing the price or settings.');
+        const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'recommendation-reset-button';
+        reset.textContent = text('필터 초기화', 'Reset Filters');
+        reset.onclick = () => {
+          sort = 'all_meta'; slotMaxPrice = undefined; priceSelection = undefined;
+          onResetFilters?.(); renderControls(); refresh();
+        };
+        empty.append(message, reset); results.append(empty); more.hidden = true; return;
+      }
       let offset = 0, selecting = false;
       const appendPage = () => {
         const page = suggestions.slice(offset, offset + 20); offset += page.length;

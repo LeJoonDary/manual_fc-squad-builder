@@ -72,7 +72,7 @@ import { createLegalModal } from './components/LegalModal.js';
 import { mountAnalytics } from './components/Analytics.jsx';
 import { migrateRecommendationState } from './utils/recommendationStateMigration.js';
 
-migrateRecommendationState();
+migrateRecommendationState(() => globalThis.localStorage, FORMATIONS);
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   const reloadGuardKey = 'metaxi_sw_controller_reloaded_v1';
@@ -240,6 +240,7 @@ function replacementOptions(position, controls = {}) {
 let replacementSnapshot;
 const alternativeModal = createAlternativePlayerModal({
   onClose: () => pitchTouchDrag?.cancel(),
+  onResetFilters: resetRecommendationFilters,
   getIncludeAcquisitionCards: () => specialCardsPreference.value,
   onIncludeAcquisitionCards: value => specialCardsPreference.set(value),
   getPriceContext: (position, controls) => ({ totalBudget: targetBudget,
@@ -287,7 +288,7 @@ const alternativeModal = createAlternativePlayerModal({
   },
 });
 function openSwapModal(position, currentCard) {
-  migrateRecommendationState();
+  migrateRecommendationState(() => globalThis.localStorage, FORMATIONS, { includeSquad: false });
   specialCardsPreference.hydrate();
   resetMobileZoom();
   window.dispatchEvent(new Event('modal-open'));
@@ -1804,6 +1805,21 @@ function renderRecommendationControls() {
   recommendationPanel.append(header, recommendationControls.element);
 
 }
+function resetRecommendationFilters() {
+  slotMaxPrice = undefined;
+  selectPriceSelection = undefined;
+  recommendationSort = 'all_meta';
+  emptySlotTabs.select('all_meta', lockedSquadCount());
+  specialCardsPreference.set(true);
+  excludedCardVersionsStore.reset();
+  clearRolesAndPlaystyles();
+  modalAffiliation?.reset();
+  targetBudget = 0;
+  targetBudgetInput.value = '';
+  updateBudgetUI(calculateSquadTotalCost(squad));
+  squadAutosave.flush();
+}
+
 async function loadSlotRecommendations() {
   const requestId = modalRequest;
   modalAbort?.abort(); modalAbort = new AbortController();
@@ -1834,7 +1850,7 @@ async function loadSlotRecommendations() {
       const card = normalizeBrowserPlayerCard(row.card);
       return card ? { ...card, meta_score: Number.isFinite(row.metaScore) ? row.metaScore : null, score_position: activeSlot.dataset.position } : null;
     }).filter(Boolean));
-    if (!rows.length) renderMessage(recommendationText('조건에 맞는 추천 선수가 없습니다. 가격이나 설정을 변경해 보세요.', 'No recommendations match. Try changing the price or settings.'));
+    if (!rows.length) renderNoRecommendationMessage();
   } catch (error) {
     if (requestId === modalRequest && !modal.hidden) renderMessage(recommendationText('추천 선수를 불러오지 못했습니다: ', 'Unable to load recommendations: ') + error.message, true);
   }
@@ -1846,7 +1862,7 @@ subscribeLanguage(() => {
 });
 
 async function openPlayerModal(slot, allowReplace = false) {
-  migrateRecommendationState();
+  migrateRecommendationState(() => globalThis.localStorage, FORMATIONS, { includeSquad: false });
   emptySlotTabs.restore();
   specialCardsPreference.hydrate();
   resetMobileZoom();
@@ -2236,6 +2252,20 @@ function renderMessage(message, isError = false) {
   text.className = isError ? 'list-message error' : 'list-message';
   text.textContent = message;
   playerList.replaceChildren(text);
+}
+
+function renderNoRecommendationMessage() {
+  const empty = document.createElement('div'); empty.className = 'recommendation-empty-state';
+  const message = document.createElement('p'); message.className = 'list-message';
+  message.textContent = recommendationText('조건에 맞는 추천 선수가 없습니다. 가격이나 설정을 변경해 보세요.', 'No recommendations match. Try changing the price or settings.');
+  const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'recommendation-reset-button';
+  reset.textContent = recommendationText('필터 초기화', 'Reset Filters');
+  reset.onclick = () => {
+    resetRecommendationFilters();
+    renderRecommendationControls();
+    void loadSlotRecommendations();
+  };
+  empty.append(message, reset); playerList.replaceChildren(empty);
 }
 
 function closeModal() {
@@ -3035,11 +3065,15 @@ const squadSlots = createSquadSlots({
     totalCost: calculateSquadTotalCost(squad),
     totalChemistry: calculateChemistry(getChemistrySquad(), getManagerChemistryBonus()).totalChemistry,
   }),
-  loadSquad: saved => {
+  loadSquad: async saved => {
     managerModal.hidden = true;
     managerState = saved.manager;
-    applyFormation(FORMATIONS.find(item => item.name === saved.formation), saved.players);
+    const formation = FORMATIONS.find(item => item.name === saved.formation);
+    const players = await rehydrateSquadPlayers(saved.players, formation);
+    applyFormation(formation, players);
     renderManagerSlot();
+    return { ...saved, players, totalCost: calculateSquadTotalCost(squad),
+      totalChemistry: calculateChemistry(getChemistrySquad(), getManagerChemistryBonus()).totalChemistry };
   },
   notify: message => { status.textContent = message; },
 });
@@ -3330,6 +3364,40 @@ function restoreCompatibleRecommendationSettings(advanced) {
   }
 }
 
+function persistedCardVersionId(entry) {
+  const card = entry?.originalCard ?? entry?.card ?? entry;
+  const id = card?.raw?.id ?? card?.card_version_id ?? card?.cardVersionId
+    ?? entry?.card_version_id ?? entry?.cardVersionId ?? card?.id;
+  return (typeof id === 'string' || typeof id === 'number') && String(id).trim() ? String(id) : null;
+}
+
+async function rehydrateSquadPlayers(players, formation) {
+  if (!supabase || !formation) return players;
+  const ids = [...new Set(formation.slots.map(({ position }) => persistedCardVersionId(players?.[position])).filter(Boolean))];
+  if (!ids.length) return Object.fromEntries(formation.slots.map(({ position }) => [position, null]));
+  try {
+    const { data, error } = await supabase.from('card_versions').select(PLAYER_CARD_SELECT).in('id', ids);
+    if (error) throw error;
+    const latestCards = new Map((data ?? []).map(row => [String(row.id), row]));
+    return Object.fromEntries(formation.slots.map(({ position }) => {
+      const entry = players?.[position];
+      if (!entry) return [position, null];
+      const id = persistedCardVersionId(entry);
+      const latest = id ? latestCards.get(id) : null;
+      const card = latest && normalizeBrowserPlayerCard(latest);
+      if (!card) return [position, null];
+      return [position, {
+        card, originalCard: card,
+        customOverrides: sanitizeCustom(entry.customOverrides),
+        isLocked: entry.isLocked === true, isOwned: entry.isOwned === true,
+      }];
+    }));
+  } catch (error) {
+    console.warn('Could not refresh saved squad cards from the database:', error);
+    return players;
+  }
+}
+
 // Invoked once by the React controls' mount effect, after DOM setup is complete.
 function initializeAutoResume() {
   return resumePromise ??= (async () => {
@@ -3361,7 +3429,8 @@ function initializeAutoResume() {
           restoreCompatibleRecommendationSettings(advanced);
           managerState = saved.manager; targetBudget = saved.budget;
           targetBudgetInput.value = targetBudget ? formatBudgetNumber(targetBudget) : '';
-          applyFormation(saved.formation, saved.players);
+          const hydratedPlayers = await rehydrateSquadPlayers(saved.players, saved.formation);
+          applyFormation(saved.formation, hydratedPlayers);
           renderManagerSlot(); restoreFilterControls();
         }
       }

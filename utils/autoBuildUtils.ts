@@ -20,7 +20,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { adaptChemistryPlayerCard, isPositionMatched, normalizeChemistryPosition } from './chemistry.ts';
 import { FORMATIONS } from './formations.js';
 import { getCardCoinPrice, calculateSquadTotalCost } from './squadCost.ts';
-import { getCardVersionId, normalizeExcludedCardVersionIds, validateSpecialCardLimit, validateSquadOvrRange } from './excludedCardVersions.js';
+import { getCardVersionId, normalizeExcludedCardVersionIds, validateMaxFemalePlayers, validateSpecialCardLimit, validateSquadOvrRange } from './excludedCardVersions.js';
 
 export interface PlaystyleReqItem { id: number; name: string; isPlus: boolean; }
 export interface RoleReqItem { name: string; minLevel: 1 | 2; }
@@ -2372,18 +2372,115 @@ export interface EmptySlotRecommendationOptions extends AutoBuildOptions {
   manager?: { leagueId?: string; nationId?: string } | null;
   considerManager?: boolean;
 }
+
+function sanitizeEmptySlotOptions(input: EmptySlotRecommendationOptions): EmptySlotRecommendationOptions {
+  const source: any = input && typeof input === 'object' ? input : {};
+  const layout = FORMATIONS.find(item => item.name === source.formation) ?? FORMATIONS[0];
+  const storedSquad = source.currentSquad;
+  const position = layout.slots.some(slot => slot.position === source.slotPosition) ? source.slotPosition
+    : (source.mode === 'replace'
+      ? layout.slots.find((slot, index) => (Array.isArray(storedSquad) ? storedSquad[index] : storedSquad?.[slot.position])?.card)?.position
+      : layout.slots.find((slot, index) => !(Array.isArray(storedSquad) ? storedSquad[index] : storedSquad?.[slot.position])?.card)?.position)
+      ?? layout.slots[0].position;
+  const validId = (value: unknown) => (typeof value === 'string' || typeof value === 'number')
+    && String(value).trim() !== '' && !['undefined', 'null', 'nan'].includes(String(value).trim().toLowerCase());
+  const numeric = (value: unknown, min: number, max: number) => {
+    const number = typeof value === 'number' ? value : Number(value);
+    return Number.isFinite(number) && number >= min && number <= max ? number : null;
+  };
+  const sourceRange = source.squadOvrRange;
+  let squadOvrRange = { min: 45, max: 99 };
+  try { squadOvrRange = validateSquadOvrRange(sourceRange); } catch { /* Discard incompatible legacy bounds. */ }
+  const affiliation = Object.fromEntries(['leagueId', 'clubId', 'nationId'].flatMap(key =>
+    validId(source.affiliation?.[key]) ? [[key, String(source.affiliation[key])]] : []));
+  const currentSquad = Array.isArray(source.currentSquad)
+    ? source.currentSquad.map((entry: any) => entry && typeof entry === 'object' && entry.card && validId(getCardVersionId(entry.card)) ? entry : null)
+    : source.currentSquad && typeof source.currentSquad === 'object'
+      ? Object.fromEntries(Object.entries(source.currentSquad).map(([key, entry]: [string, any]) => [key,
+        entry && typeof entry === 'object' && entry.card && validId(getCardVersionId(entry.card)) ? entry : null]))
+      : {};
+  const rawRequirements = source.slotRequirements && typeof source.slotRequirements === 'object' && !Array.isArray(source.slotRequirements)
+    ? source.slotRequirements : {};
+  const slotRequirements: Record<string, SlotRequirement> = {};
+  for (const slot of layout.slots) {
+    const raw = rawRequirements[slot.position];
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const clean: SlotRequirement = {};
+    for (const key of ['minSm', 'minWf', 'minSkillMoves', 'minWeakFoot'] as const) {
+      const value = numeric(raw[key], 1, 5);
+      if (Number.isInteger(value)) clean[key] = value!;
+    }
+    if (Array.isArray(raw.roles)) clean.roles = raw.roles.filter((role: any) => role && typeof role.name === 'string'
+      && role.name.trim() && (role.minLevel === 1 || role.minLevel === 2)).map((role: any) => ({ name: role.name, minLevel: role.minLevel }));
+    if (Array.isArray(raw.playstyles)) clean.playstyles = raw.playstyles.filter((item: any) => item && validId(item.id)
+      && Number.isInteger(Number(item.id)) && Number(item.id) > 0
+      && typeof item.name === 'string' && typeof item.isPlus === 'boolean')
+      .map((item: any) => ({ id: Number(item.id), name: item.name, isPlus: item.isPlus }));
+    if (raw.physical && typeof raw.physical === 'object' && !Array.isArray(raw.physical)) {
+      const physical: any = {};
+      const accelerations = new Set(['Explosive', 'Lengthy', 'Controlled']);
+      const bodyTypes = new Set(['Lean Short', 'Lean Medium', 'Lean Tall', 'Average Short', 'Average Medium', 'Average Tall', 'Stocky Short', 'Stocky Medium', 'Stocky Tall', 'Unique']);
+      if (Array.isArray(raw.physical.acceleTypes)) physical.acceleTypes = raw.physical.acceleTypes.filter((value: unknown) => accelerations.has(value as string));
+      if (Array.isArray(raw.physical.bodyTypes)) physical.bodyTypes = raw.physical.bodyTypes.filter((value: unknown) => bodyTypes.has(value as string));
+      if (['Left', 'Right'].includes(raw.physical.preferredFoot)) physical.preferredFoot = raw.physical.preferredFoot;
+      if (['Male', 'Female'].includes(raw.physical.gender)) physical.gender = raw.physical.gender;
+      for (const [key, min, max] of [['minHeight', 120, 230], ['maxHeight', 120, 230], ['minWeight', 35, 200], ['maxWeight', 35, 200]] as const) {
+        const value = numeric(raw.physical[key], min, max); if (value != null) physical[key] = value;
+      }
+      if (physical.minHeight > physical.maxHeight) { delete physical.minHeight; delete physical.maxHeight; }
+      if (physical.minWeight > physical.maxWeight) { delete physical.minWeight; delete physical.maxWeight; }
+      if (Object.values(physical).some(value => Array.isArray(value) ? value.length > 0 : value !== '')) clean.physical = physical;
+    }
+    const statsSource = raw.detailedStats && typeof raw.detailedStats === 'object' && !Array.isArray(raw.detailedStats)
+      ? raw.detailedStats : {};
+    const detailedStats: any = {};
+    for (const stat of STAT_KEYS) {
+      const range = statsSource[stat]; if (!range || typeof range !== 'object' || Array.isArray(range)) continue;
+      const bounds: any = {};
+      for (const key of ['min', 'max']) {
+        const value = numeric(range[key], 0, 99); if (Number.isInteger(value)) bounds[key] = value;
+      }
+      if (bounds.min != null && bounds.max != null && bounds.min > bounds.max) continue;
+      if (Object.keys(bounds).length) detailedStats[stat] = bounds;
+    }
+    if (Object.keys(detailedStats).length) clean.detailedStats = detailedStats;
+    if (Object.keys(clean).length) slotRequirements[slot.position] = clean;
+  }
+  let maxFemalePlayers: any = 'any';
+  try { maxFemalePlayers = validateMaxFemalePlayers(source.maxFemalePlayers); } catch { /* Reset to the unrestricted default. */ }
+  const cleanLimit = (value: unknown) => { try { return validateSpecialCardLimit(value as any); } catch { return null; } };
+  const rawRange = source.squadOvrRange;
+  if (rawRange && squadOvrRange.min === 45 && squadOvrRange.max === 99
+    && (Number(rawRange.min) !== 45 || Number(rawRange.max) !== 99)) squadOvrRange = { min: 45, max: 99 };
+  const sort = ['all_meta', 'meta_synergy', 'instant_chem', 'maintain_chem'].includes(source.sort) ? source.sort : undefined;
+  const budget = numeric(source.totalBudget, 0, 1e12) ?? 0;
+  const maxPrice = source.slotMaxPrice == null ? undefined : numeric(source.slotMaxPrice, 0, 1e12) ?? undefined;
+  return {
+    ...source, formation: layout.name, slotPosition: position, currentSquad,
+    totalBudget: budget, slotMaxPrice: maxPrice, sort,
+    mode: source.mode === 'replace' ? 'replace' : 'empty',
+    affiliation, squadOvrRange, slotRequirements,
+    excludedCardVersionIds: normalizeExcludedCardVersionIds(Array.isArray(source.excludedCardVersionIds) ? source.excludedCardVersionIds.filter(validId) : []),
+    maxFemalePlayers, maxIcons: cleanLimit(source.maxIcons), maxHeroes: cleanLimit(source.maxHeroes),
+    includeAcquisitionCards: typeof source.includeAcquisitionCards === 'boolean' ? source.includeAcquisitionCards : true,
+    manager: source.manager && typeof source.manager === 'object' && !Array.isArray(source.manager) ? source.manager : null,
+  } as EmptySlotRecommendationOptions;
+}
+
 export function getEmptySlotPriceCap(options: EmptySlotRecommendationOptions): number | null {
   if (options.slotMaxPrice != null) {
-    if (!Number.isFinite(options.slotMaxPrice) || options.slotMaxPrice < 0) throw new RangeError('Invalid slot price');
-    return options.slotMaxPrice;
+    const maxPrice = Number(options.slotMaxPrice);
+    if (Number.isFinite(maxPrice) && maxPrice >= 0) return maxPrice;
   }
-  if (Object.values(options.affiliation ?? {}).some(Boolean) || options.slotMaxPrice === null || !options.totalBudget) return null;
+  if (Object.values(options.affiliation ?? {}).some(value => value != null && value !== '') || options.slotMaxPrice === null) return null;
+  const totalBudget = Number(options.totalBudget);
+  if (!Number.isFinite(totalBudget) || totalBudget <= 0) return null;
   const layout = FORMATIONS.find(item => item.name === options.formation);
   const entries = getNormalizedSquadArray(options.currentSquad, layout?.slots.length ?? 11, layout?.slots ?? []);
   const targetIndex = layout?.slots.findIndex(slot => slot.position === options.slotPosition);
   const spent = entries.filter((_, index) => index !== targetIndex).reduce((sum, entry) =>
     sum + (entry && !entry.isOwned ? getCardCoinPrice(rawEntryCard(entry)) : 0), 0);
-  return Math.max(0, options.totalBudget - spent);
+  return Math.max(0, totalBudget - spent);
 }
 
 /** Compatibility entry point: empty-slot activation and ranking stay unchanged. */
@@ -2399,6 +2496,7 @@ export type SlotRecommendationOptions = EmptySlotRecommendationOptions;
 export async function getRecommendedPlayersForSlot(
   supabase: SupabaseClient, options: EmptySlotRecommendationOptions, candidates?: any[], signal?: AbortSignal,
 ) {
+  options = sanitizeEmptySlotOptions(options);
   const layout = FORMATIONS.find(item => item.name === options.formation);
   if (!layout) throw new Error('Unsupported formation');
   const entries = getNormalizedSquadArray(options.currentSquad, layout.slots.length, layout.slots);

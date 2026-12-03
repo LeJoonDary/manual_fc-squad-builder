@@ -4,27 +4,31 @@ export function readSquadState(storage, formations) {
   try {
     const state = JSON.parse(storage.getItem(SQUAD_STORAGE_KEY));
     const formation = formations.find(f => f.name === state?.formation);
-    if (state?.version !== 1 || !formation || !state.players || typeof state.players !== 'object' || Array.isArray(state.players)) return null;
+    // Read compatible older snapshots by their formation and card IDs. The
+    // startup hydrator replaces these card objects with current DB records.
+    if (!formation || !state.players || typeof state.players !== 'object' || Array.isArray(state.players)) return null;
     const players = {};
     for (const { position } of formation.slots) {
       const entry = state.players[position];
       if (!entry) { players[position] = null; continue; }
-      if (!entry.card || typeof entry.card !== 'object' || !['number','string'].includes(typeof entry.card.id)) return null;
-      if (!String(entry.card.id).trim()) return null;
-      for (const key of ['secondary_positions', 'card_positions', 'altPositions']) {
-        if (entry.card[key] != null && !Array.isArray(entry.card[key])) return null;
-      }
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) { players[position] = null; continue; }
+      const card = entry.originalCard ?? entry.card;
+      const id = card?.raw?.id ?? card?.card_version_id ?? card?.cardVersionId ?? entry.card_version_id ?? card?.id;
+      if ((typeof id !== 'number' && typeof id !== 'string') || !String(id).trim()) { players[position] = null; continue; }
       const customOverrides = sanitizeCustom(entry.customOverrides);
-      players[position] = { card: entry.card, originalCard: entry.card, customOverrides, isLocked: entry.isLocked === true, isOwned: entry.isOwned === true };
+      players[position] = { card: card && typeof card === 'object' ? card : { id }, originalCard: card && typeof card === 'object' ? card : { id },
+        customOverrides, isLocked: entry.isLocked === true, isOwned: entry.isOwned === true };
     }
     const manager = state.manager;
-    if (manager && (typeof manager !== 'object' || typeof manager.league !== 'string' || typeof manager.nation !== 'string')) return null;
+    const safeManager = manager && typeof manager === 'object' && !Array.isArray(manager)
+      && typeof manager.league === 'string' && typeof manager.nation === 'string' ? manager : null;
     const budget = state.maxBudget ?? state.budget;
-    return { formation, players, manager: manager ?? null,
-      budget: Number.isFinite(budget) && budget >= 0 ? budget : 0,
+    const parsedBudget = typeof budget === 'number' ? budget : Number(budget);
+    return { formation, players, manager: safeManager,
+      budget: Number.isFinite(parsedBudget) && parsedBudget >= 0 ? parsedBudget : 0,
       minChemistry: Number.isInteger(state.minChemistry) && state.minChemistry >= 20 && state.minChemistry <= 33 ? state.minChemistry : 33,
-      excludedCards: state.excludedCards && typeof state.excludedCards === 'object' ? state.excludedCards : {},
-      advancedSettings: state.advancedSettings && typeof state.advancedSettings === 'object' ? state.advancedSettings : {},
+      excludedCards: state.excludedCards && typeof state.excludedCards === 'object' && !Array.isArray(state.excludedCards) ? state.excludedCards : {},
+      advancedSettings: state.advancedSettings && typeof state.advancedSettings === 'object' && !Array.isArray(state.advancedSettings) ? state.advancedSettings : {},
     };
   } catch { return null; }
 }

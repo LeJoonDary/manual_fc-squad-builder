@@ -11,6 +11,10 @@ export function createEmptySlotTabState() {
         storage = getStorage();
         const saved = storage.getItem(STORAGE_KEY);
         if (TABS.includes(saved)) preferredSelectTab = saved;
+        else {
+          preferredSelectTab = 'all_meta';
+          if (saved != null) storage.removeItem(STORAGE_KEY);
+        }
       } catch { /* Storage may be unavailable; retain the in-memory default. */ }
     },
     active(lockedCount) {

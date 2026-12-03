@@ -11,8 +11,8 @@ export function isSavedSquadSlot(slot) {
     && Object.keys(slot.players).length === 11
     && formation.slots.every(({ position }) => {
       const entry = slot.players[position];
-      return entry?.card && typeof entry.card === 'object' && !Array.isArray(entry.card)
-        && ['string', 'number'].includes(typeof entry.card.id);
+      return entry == null || (entry?.card && typeof entry.card === 'object' && !Array.isArray(entry.card)
+        && ['string', 'number'].includes(typeof (entry.originalCard?.raw?.id ?? entry.originalCard?.id ?? entry.card.raw?.id ?? entry.card.id)));
     })
     && (slot.manager === null || (typeof slot.manager === 'object' && !Array.isArray(slot.manager)))
     && Number.isFinite(slot.totalCost) && slot.totalCost >= 0
@@ -38,7 +38,9 @@ export function createSquadSlots({ mount, getCurrent, loadSquad, notify, storage
   }
   function save(id) {
     const slot = clone({ ...getCurrent(), id, name: `Slot ${id}`, savedAt: new Date().toISOString() });
-    if (!isSavedSquadSlot(slot)) { notify('Place all 11 players on the pitch before saving a slot.'); return; }
+    if (!isSavedSquadSlot(slot) || FORMATIONS.find(item => item.name === slot.formation).slots.some(({ position }) => !slot.players[position]?.card)) {
+      notify('Place all 11 players on the pitch before saving a slot.'); return;
+    }
     if (!persist([...slots.filter(item => item.id !== id), slot])) return;
     activeId = id;
     render();
@@ -77,11 +79,26 @@ export function createSquadSlots({ mount, getCurrent, loadSquad, notify, storage
       button.title = saved ? `${saved.formation} · ${saved.totalCost.toLocaleString('en-US')} C · ${new Date(saved.savedAt).toLocaleString()}` : 'Save current squad';
       button.addEventListener('click', () => {
         if (!saved) return save(id);
-        loadSquad(clone(saved));
-        activeId = id;
-        render();
-        mount.querySelector(`[data-action="slot-${id}"]`).focus();
-        notify(`Slot ${id} loaded: ${saved.formation}.`);
+        const finishLoad = hydrated => {
+          if (hydrated && isSavedSquadSlot(hydrated)) {
+            const next = slots.map(item => item.id === id ? clone(hydrated) : item);
+            persist(next);
+          }
+          activeId = id;
+          render();
+          mount.querySelector(`[data-action="slot-${id}"]`)?.focus();
+          notify(`Slot ${id} loaded: ${saved.formation}.`);
+        };
+        try {
+          const result = loadSquad(clone(saved));
+          if (result && typeof result.then === 'function') {
+            button.disabled = true;
+            result.then(finishLoad).catch(() => notify(`Slot ${id} could not be loaded. Please try again.`))
+              .finally(() => { button.disabled = false; });
+          } else finishLoad(result);
+        } catch {
+          notify(`Slot ${id} could not be loaded. Please try again.`);
+        }
       });
       group.append(button);
       if (saved) {
