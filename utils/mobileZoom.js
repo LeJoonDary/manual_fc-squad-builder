@@ -13,22 +13,25 @@ export function createPitchZoom(root) {
 
   // Gesture state stays outside the app render tree; only a frame-coalesced style write paints it.
   const transformRef = { current: { scale: 1, x: 0, y: 0 } };
+  const boundsRef = { current: { width: 0, height: 0, left: 0, top: 0 } };
   let gesture = null;
   let releasedUntilTouchEnd = false;
   let paintFrame = 0;
   let inertiaFrame = 0;
   let resetTimer;
-  let isZoomed = false;
   const releaseThreshold = 75;
 
-  const setGesturing = active => {
-    if (active) root.setAttribute('data-pitch-gesturing', 'true');
-    else root.removeAttribute('data-pitch-gesturing');
+  const measureBounds = () => {
+    const rect = root.getBoundingClientRect();
+    boundsRef.current = {
+      width: rect.width || root.clientWidth || 0,
+      height: rect.height || root.clientHeight || 0,
+      left: rect.left || 0,
+      top: rect.top || 0,
+    };
   };
   const bounds = currentScale => {
-    const rect = root.getBoundingClientRect();
-    const width = rect.width || root.clientWidth || 0;
-    const height = rect.height || root.clientHeight || 0;
+    const { width, height } = boundsRef.current;
     const extraRatio = Math.min(1, Math.max(0, (currentScale - 1) / 0.3));
     const extraBottom = EXTRA_BOTTOM_PAN * extraRatio;
     const extraHorizontal = EXTRA_HORIZONTAL_PAN * extraRatio;
@@ -57,10 +60,7 @@ export function createPitchZoom(root) {
     const { scale, x, y } = transformRef.current;
     layer.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
     const nextZoomed = scale > 1.01;
-    if (nextZoomed !== isZoomed) {
-      isZoomed = nextZoomed;
-      root.style.touchAction = isZoomed ? 'none' : 'pan-y';
-    }
+    root.style.touchAction = nextZoomed ? 'none' : 'pan-y';
   };
   const render = () => {
     if (!paintFrame) paintFrame = requestAnimationFrame(paint);
@@ -74,26 +74,21 @@ export function createPitchZoom(root) {
     if (inertiaFrame) cancelAnimationFrame(inertiaFrame);
     inertiaFrame = 0;
   };
-  const endGesturing = () => {
-    if (!inertiaFrame) setGesturing(false);
-  };
   const reset = (smooth = false) => {
     stopInertia();
     clearTimeout(resetTimer);
     gesture = null;
     const state = transformRef.current;
     if (smooth) {
-      setGesturing(true);
       layer.style.transition = 'transform 200ms ease-out';
       state.scale = 1; state.x = 0; state.y = 0;
       flushPaint();
       root.style.touchAction = 'pan-y';
-      resetTimer = setTimeout(() => { layer.style.transition = ''; endGesturing(); }, 210);
+      resetTimer = setTimeout(() => { layer.style.transition = ''; }, 210);
     } else {
       state.scale = 1; state.x = 0; state.y = 0;
       flushPaint();
       layer.style.transition = '';
-      setGesturing(false);
     }
   };
   const releaseToPage = () => {
@@ -110,24 +105,23 @@ export function createPitchZoom(root) {
     stopInertia();
     clearTimeout(resetTimer);
     layer.style.transition = '';
-    endGesturing();
     if (window.innerWidth >= 768 || !root.contains(event.target) || releasedUntilTouchEnd) return;
+    measureBounds();
     const state = transformRef.current;
     if (event.touches.length >= 2) {
       if (event.cancelable) event.preventDefault();
-      if (browserZoomed()) { gesture = null; endGesturing(); return; }
-      setGesturing(true);
+      if (browserZoomed()) { gesture = null; return; }
       const mid = center(event.touches);
-      gesture = { mode: 'pinch', distance: distance(event.touches), scale: state.scale, x: state.x, y: state.y, mid };
+      const initialDist = distance(event.touches);
+      gesture = { mode: 'pinch', distance: Math.max(initialDist, 48), scale: state.scale, x: state.x, y: state.y, mid };
       return;
     }
     if (event.touches.length === 1 && state.scale > 1.01
       && !event.target.closest('button, a, input, select, summary, [role="button"]')) {
-      setGesturing(true);
       const t = event.touches[0];
       gesture = { mode: 'pan', startX: t.clientX, startY: t.clientY, lastX: t.clientX, lastY: t.clientY,
         x: state.x, y: state.y, lastTime: performance.now(), vx: 0, vy: 0 };
-    } else { gesture = null; endGesturing(); }
+    } else gesture = null;
   };
 
   const move = event => {
@@ -135,21 +129,20 @@ export function createPitchZoom(root) {
     const state = transformRef.current;
     if (event.touches.length >= 2) {
       if (event.cancelable) event.preventDefault();
-      if (browserZoomed()) { gesture = null; endGesturing(); return; }
+      if (browserZoomed()) { gesture = null; return; }
       if (gesture?.mode !== 'pinch') {
-        setGesturing(true);
         const mid = center(event.touches);
-        gesture = { mode: 'pinch', distance: distance(event.touches), scale: state.scale, x: state.x, y: state.y, mid };
+        const initialDist = distance(event.touches);
+        gesture = { mode: 'pinch', distance: Math.max(initialDist, 48), scale: state.scale, x: state.x, y: state.y, mid };
       }
       const mid = center(event.touches);
-      state.scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, gesture.scale * distance(event.touches) / Math.max(1, gesture.distance)));
+      state.scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, gesture.scale * distance(event.touches) / gesture.distance));
       state.x = gesture.x + (mid.x - gesture.mid.x);
       state.y = gesture.y + (mid.y - gesture.mid.y);
       clampPan(); render(); return;
     }
     if (event.touches.length !== 1 || state.scale <= 1.01) return;
     if (gesture?.mode !== 'pan') {
-      setGesturing(true);
       const t = event.touches[0];
       gesture = { mode: 'pan', startX: t.clientX, startY: t.clientY, lastX: t.clientX, lastY: t.clientY,
         x: state.x, y: state.y, lastTime: performance.now(), vx: 0, vy: 0 };
@@ -195,11 +188,10 @@ export function createPitchZoom(root) {
       render();
       vx *= Math.pow(INERTIA_FRICTION, frames); vy *= Math.pow(INERTIA_FRICTION, frames);
       if (Math.hypot(vx, vy) < INERTIA_STOP_SPEED || (state.x === beforeX && state.y === beforeY)) {
-        inertiaFrame = 0; endGesturing(); return;
+        inertiaFrame = 0; return;
       }
       inertiaFrame = requestAnimationFrame(tick);
     };
-    setGesturing(true);
     inertiaFrame = requestAnimationFrame(tick);
   };
 
@@ -211,7 +203,7 @@ export function createPitchZoom(root) {
       if (!releasedUntilTouchEnd && endedGesture?.mode === 'pan' && transformRef.current.scale > 1.01
         && Math.hypot(endedGesture.vx || 0, endedGesture.vy || 0) >= INERTIA_STOP_SPEED) {
         runInertia(endedGesture.vx, endedGesture.vy);
-      } else endGesturing();
+      }
       return;
     }
     if (releasedUntilTouchEnd) return;
@@ -219,15 +211,14 @@ export function createPitchZoom(root) {
       const t = event.touches[0];
       gesture = { mode: 'pan', startX: t.clientX, startY: t.clientY, lastX: t.clientX, lastY: t.clientY,
         x: transformRef.current.x, y: transformRef.current.y, lastTime: performance.now(), vx: 0, vy: 0 };
-      setGesturing(true);
-    } else { gesture = null; endGesturing(); }
+    } else gesture = null;
   };
   const wheel = event => {
     if (window.innerWidth >= 768 || !root.contains(event.target) || !event.ctrlKey || browserZoomed()) return;
-    event.preventDefault(); stopInertia(); setGesturing(true);
+    event.preventDefault(); stopInertia();
     const state = transformRef.current;
     state.scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, state.scale * (event.deltaY < 0 ? 1.08 : 1 / 1.08)));
-    clampPan(); render(); endGesturing();
+    clampPan(); render();
   };
   const pointerMove = event => {
     const state = transformRef.current;
@@ -248,14 +239,21 @@ export function createPitchZoom(root) {
   const media = window.matchMedia?.('(min-width: 768px)');
   const onMediaChange = event => { if (event.matches) reset(); };
   media?.addEventListener?.('change', onMediaChange);
+  const onResize = () => measureBounds();
+  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(measureBounds) : null;
+  if (resizeObserver) resizeObserver.observe(root);
+  else window.addEventListener('resize', onResize, { passive: true });
   const onReset = () => reset();
   window.addEventListener('pitch-zoom-reset', onReset);
+  measureBounds();
   flushPaint();
   return { reset, destroy() {
     root.removeEventListener('touchstart', start); root.removeEventListener('touchmove', move);
     root.removeEventListener('touchend', end); root.removeEventListener('touchcancel', end);
     root.removeEventListener('pointermove', pointerMove); root.removeEventListener('wheel', wheel);
     media?.removeEventListener?.('change', onMediaChange);
+    if (!resizeObserver) window.removeEventListener('resize', onResize);
+    resizeObserver?.disconnect();
     window.removeEventListener('pitch-zoom-reset', onReset);
     stopInertia(); if (paintFrame) cancelAnimationFrame(paintFrame);
     clearTimeout(resetTimer); reset();

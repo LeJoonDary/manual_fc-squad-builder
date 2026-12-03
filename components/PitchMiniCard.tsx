@@ -9,7 +9,7 @@ export function createPitchMiniCard(
   catalog: MasterProps['catalog'] = {},
   { createReviewButton }: Pick<MasterProps, 'createReviewButton'> = {},
 ) {
-  const cardView = PlayerCard({ card, styles, catalog, createReviewButton });
+  const cardView = PlayerCard({ card, styles, catalog, createReviewButton, eagerImages: true });
   cardView.classList.add('pitch-card-frame');
   return cardView;
 }

@@ -52,8 +52,9 @@ type PlayerCardProps = {
   styles?: any[];
   catalog?: Record<string, any[]>;
   createReviewButton?: (card: any, options: { compact: boolean }) => HTMLButtonElement;
+  eagerImages?: boolean;
 };
-export function PlayerCard({ card, styles = [], catalog = {}, createReviewButton }: PlayerCardProps): HTMLElement {
+export function PlayerCard({ card, styles = [], catalog = {}, createReviewButton, eagerImages = false }: PlayerCardProps): HTMLElement {
   const frame = element('player-card-frame', 'ea-card-frame');
   const canvas = element('span', 'ea-card-canvas');
   const face = element('span', 'ea-card-face');
@@ -81,7 +82,7 @@ export function PlayerCard({ card, styles = [], catalog = {}, createReviewButton
     const fallback = element('span', 'ea-card-emblem-label', affiliation.label || '–');
     fallback.title = affiliation.name || key;
     if (url) {
-      const logo = image(`ea-card-emblem ea-card-emblem--${key}`, url, affiliation.name || key);
+      const logo = image(`ea-card-emblem ea-card-emblem--${key}`, url, affiliation.name || key, false, eagerImages);
       logo.addEventListener('error', () => logo.replaceWith(fallback), { once: true });
       column.append(logo);
     } else column.append(fallback);
@@ -118,6 +119,11 @@ export function PlayerCard({ card, styles = [], catalog = {}, createReviewButton
   }
   const resolved = normalizePlaystyles(card, card.raw, unwrap(card.raw?.players), { playstyles: styles });
   const traits = createPlaystyleIcons(resolved, 'ea-card-playstyles', 7);
+  if (eagerImages) traits.querySelectorAll('img').forEach((img: HTMLImageElement) => {
+    img.loading = 'eager';
+    img.decoding = 'async';
+    img.draggable = false;
+  });
   traits.setAttribute('aria-label', 'PlayStyles');
   while (traits.childElementCount < 7) {
     const placeholder = element('span', 'playstyle-icon is-empty');
