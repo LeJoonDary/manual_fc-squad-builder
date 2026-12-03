@@ -275,7 +275,7 @@ h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.4rem); }
 .chemistry-icon-badge { display: inline-flex; align-items: center; justify-content: center; min-height: 24px; border: 1px solid rgba(255,212,59,.42); border-radius: 999px; padding: 0 9px; color: #ffe68b; background: rgba(255,212,59,.09); font-size: .61rem; font-weight: 900; white-space: nowrap; }
 .chemistry-empty { margin: 5px 4px 0; border: 1px dashed rgba(255,255,255,.1); border-radius: 9px; padding: 12px 10px; color: #71829d; font-size: .65rem; text-align: center; }
 .pitch { position: relative; box-sizing: border-box; min-height: 860px; overflow: hidden; border: 4px solid rgba(255,255,255,.9); border-radius: 18px; padding-bottom: 32px; background: repeating-linear-gradient(90deg, #118b55 0 9%, #0d7d4a 9% 18%); box-shadow: 0 20px 60px #020713; }
-.pitch-zoom-layer { position: absolute; inset: 0; width: 100%; height: 100%; transform: translate3d(0, 0, 0) scale(1); transform-origin: center center; backface-visibility: hidden; -webkit-backface-visibility: hidden; touch-action: pan-y; }
+.pitch-zoom-layer { position: absolute; inset: 0; width: 100%; height: 100%; transform: translate3d(0, 0, 0) scale(1); transform-origin: center center; backface-visibility: hidden; -webkit-backface-visibility: hidden; will-change: transform; touch-action: pan-y; }
 @media (min-width: 768px) { .pitch-zoom-layer { transform: none !important; touch-action: auto; } }
 .pitch .slot { contain: layout style; }
 .pitch::before, .pitch::after { content: ''; position: absolute; left: 50%; transform: translateX(-50%); border: 3px solid rgba(255,255,255,.82); pointer-events: none; }
@@ -2149,9 +2149,8 @@ body.is-squad-active .app-header { position: sticky; top: 0; flex: none; width: 
   --stat-label-size: calc(7px / var(--card-scale, .46));
   --stat-value-size: calc(10.5px / var(--card-scale, .46));
   --stats-row-height: 52px;
-  backface-visibility: hidden;
 }
-.pitch-card-frame > .ea-card-canvas { transform: translateZ(0) scale(var(--card-scale, 1)); backface-visibility: hidden; }
+.pitch-card-frame > .ea-card-canvas { transform: scale(var(--card-scale, 1)); }
 /* Keep tooltip dimensions in screen pixels on pitch and modal cards. */
 .ea-card-frame .playstyle-icon-tooltip {
   transform: translateX(-50%) scale(calc(1 / max(var(--card-scale, 1), .01)));
@@ -3032,7 +3031,7 @@ body.is-squad-active .app-header { position: sticky; top: 0; flex: none; width: 
 
 /* Keep the mobile pitch lightweight before the first gesture begins. */
 @media (max-width: 767px) {
-  .pitch-scroll .pitch-zoom-layer { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .app-shell.is-squad-active .pitch { background: #05110c; box-shadow: none; }
   .pitch .slot:not(.occupied),
   .pitch .slot.occupied > .slot-card-top .slot-card-actions,
   .pitch .slot.occupied > .slot-card-top .slot-card-actions > button,

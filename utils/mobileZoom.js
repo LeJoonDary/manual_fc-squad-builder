@@ -19,6 +19,7 @@ export function createPitchZoom(root) {
   let paintFrame = 0;
   let inertiaFrame = 0;
   let resetTimer;
+  let lastPaintedTransform = null;
   const releaseThreshold = 75;
 
   const measureBounds = () => {
@@ -57,10 +58,17 @@ export function createPitchZoom(root) {
   const paint = () => {
     paintFrame = 0;
     finiteState();
-    const { scale, x, y } = transformRef.current;
-    layer.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
-    const nextZoomed = scale > 1.01;
-    root.style.touchAction = nextZoomed ? 'none' : 'pan-y';
+    const state = transformRef.current;
+    const scale = Math.round(state.scale * 1000) / 1000;
+    const x = Math.round(state.x * 2) / 2;
+    const y = Math.round(state.y * 2) / 2;
+    if (!lastPaintedTransform || lastPaintedTransform.scale !== scale
+      || lastPaintedTransform.x !== x || lastPaintedTransform.y !== y) {
+      layer.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
+      lastPaintedTransform = { scale, x, y };
+    }
+    const nextTouchAction = state.scale > 1.01 ? 'none' : 'pan-y';
+    if (root.style.touchAction !== nextTouchAction) root.style.touchAction = nextTouchAction;
   };
   const render = () => {
     if (!paintFrame) paintFrame = requestAnimationFrame(paint);
