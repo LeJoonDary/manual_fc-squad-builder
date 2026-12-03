@@ -15,7 +15,7 @@ it('resets pitch transform only through the overlay reset event', () => {
   window.addEventListener('pitch-zoom-reset', () => zoom.reset());
   root.querySelector('.pitch-zoom-layer').style.transform = 'translate(20px, 30px) scale(2)';
   resetMobileZoom();
-  expect(root.querySelector('.pitch-zoom-layer').style.transform).toBe('translate(0px, 0px) scale(1)');
+  expect(root.querySelector('.pitch-zoom-layer').style.transform).toBe('translate3d(0px, 0px, 0) scale(1)');
   expect(root.style.touchAction).toBe('pan-y'); zoom.destroy();
 });
 it('never prevents a one-finger start or move at the base scale', () => {
@@ -45,7 +45,7 @@ it('prevents only active pinch/pan gestures and restores vertical scroll at 1x',
 });
 it('does not alter desktop pitch behavior', () => {
   const root = setup(1024); const zoom = createPitchZoom(root);
-  expect(root.querySelector('.pitch-zoom-layer').style.transform).toBe('translate(0px, 0px) scale(1)'); zoom.destroy();
+  expect(root.querySelector('.pitch-zoom-layer').style.transform).toBe('translate3d(0px, 0px, 0) scale(1)'); zoom.destroy();
 });
 
 it('clamps pan to the measured edges while retaining 56px lower reach', () => {
@@ -59,7 +59,7 @@ it('clamps pan to the measured edges while retaining 56px lower reach', () => {
   const pinchEnd = new Event('touchend', { bubbles: true }); Object.defineProperty(pinchEnd, 'touches', { value: [] }); grass.dispatchEvent(pinchEnd);
   const panStart = new Event('touchstart', { bubbles: true }); Object.defineProperty(panStart, 'touches', { value: touches([[10, 10]]) }); grass.dispatchEvent(panStart);
   const panMove = new Event('touchmove', { bubbles: true, cancelable: true }); Object.defineProperty(panMove, 'touches', { value: touches([[1000, 1000]]) }); grass.dispatchEvent(panMove);
-  expect(layer.style.transform).toBe('translate(0px, 0px) scale(2.2)');
+  expect(layer.style.transform).toBe('translate3d(150px, 200px, 0) scale(2)');
   expect(root.style.touchAction).toBe('none'); zoom.destroy();
 });
 it('releases to page scroll only after 75px overscroll past the lower boundary', () => {
@@ -75,9 +75,33 @@ it('releases to page scroll only after 75px overscroll past the lower boundary',
   const small = move([[100, -850]]);
   expect(small.defaultPrevented).toBe(true); expect(scrollBy).not.toHaveBeenCalled();
   move([[100, -930]]);
-  expect(root.querySelector('.pitch-zoom-layer').style.transform).toBe('translate(0px, 0px) scale(1)');
+  expect(root.querySelector('.pitch-zoom-layer').style.transform).toBe('translate3d(0px, 0px, 0) scale(1)');
   expect(root.style.touchAction).toBe('pan-y');
   expect(scrollBy).toHaveBeenCalledWith({ top: 140, behavior: 'smooth' });
   move([[100, -1000]]); expect(root.querySelector('.pitch-zoom-layer').style.transform).toContain('scale(1)');
   end([]); zoom.destroy(); vi.useRealTimers();
+});
+
+it('releases at horizontal edges after 75px horizontal dominant overscroll without page scrolling', () => {
+  const root = setup(); const zoom = createPitchZoom(root); const grass = root.querySelector('.pitch-grass');
+  const scrollBy = vi.fn(); vi.stubGlobal('scrollBy', scrollBy);
+  const start = points => { const e = new Event('touchstart', { bubbles: true }); Object.defineProperty(e, 'touches', { value: touches(points) }); grass.dispatchEvent(e); };
+  const move = points => { const e = new Event('touchmove', { bubbles: true, cancelable: true }); Object.defineProperty(e, 'touches', { value: touches(points) }); grass.dispatchEvent(e); return e; };
+  const end = points => { const e = new Event('touchend', { bubbles: true }); Object.defineProperty(e, 'touches', { value: touches(points) }); grass.dispatchEvent(e); };
+  start([[0, 0], [20, 0]]); move([[-10, 0], [30, 0]]); end([]); // 2x zoom.
+  start([[0, 0]]); move([[150, 0]]); // Reach the positive X boundary.
+  move([[220, 0]]);
+  move([[230, 0]]);
+  expect(root.querySelector('.pitch-zoom-layer').style.transform).toBe('translate3d(0px, 0px, 0) scale(1)');
+  expect(root.style.touchAction).toBe('pan-y'); expect(scrollBy).not.toHaveBeenCalled();
+  move([[400, 0]]); expect(root.querySelector('.pitch-zoom-layer').style.transform).toContain('scale(1)');
+  end([]); zoom.destroy();
+});
+it('prevents native two-finger handling but skips custom zoom when the browser viewport is already zoomed', () => {
+  const root = setup(); const zoom = createPitchZoom(root); const grass = root.querySelector('.pitch-grass');
+  vi.stubGlobal('visualViewport', { scale: 1.2 });
+  const start = new Event('touchstart', { bubbles: true, cancelable: true }); Object.defineProperty(start, 'touches', { value: touches([[0, 0], [20, 0]]) }); grass.dispatchEvent(start);
+  const move = new Event('touchmove', { bubbles: true, cancelable: true }); Object.defineProperty(move, 'touches', { value: touches([[-10, 0], [30, 0]]) }); grass.dispatchEvent(move);
+  expect(start.defaultPrevented).toBe(true); expect(move.defaultPrevented).toBe(true);
+  expect(root.querySelector('.pitch-zoom-layer').style.transform).toBe('translate3d(0px, 0px, 0) scale(1)'); zoom.destroy();
 });
