@@ -80,9 +80,6 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 }
 
 window.addEventListener('modal-open', resetMobileZoom);
-document.addEventListener('click', event => {
-  if (event.target.closest('button, select, .player-option, .browser-player-card, .slot, [role="button"]')) resetMobileZoom();
-}, true);
 
 startLanguageSync();
 mountDomTranslations();
@@ -2137,12 +2134,12 @@ function placeCard(slot, card, shouldUpdate = true, state = {}, movingFrom = nul
   const lockButton = document.createElement('button');
   lockButton.className = 'lock-player';
   lockButton.type = 'button';
-  lockButton.addEventListener('click', (event) => handleTogglePlayerLock(event, slot));
+  lockButton.addEventListener('click', event => { event.stopPropagation(); handleTogglePlayerLock(event, slot); });
 
   const ownedButton = document.createElement('button');
   ownedButton.className = 'owned-player';
   ownedButton.type = 'button';
-  ownedButton.addEventListener('click', (event) => handleTogglePlayerOwned(event, slot));
+  ownedButton.addEventListener('click', event => { event.stopPropagation(); handleTogglePlayerOwned(event, slot); });
 
   const detailButton = document.createElement('button');
   detailButton.className = 'detail-player';
@@ -2232,6 +2229,7 @@ function handleTogglePlayerOwned(event, slot) {
   if (!entry?.card) return;
   entry.isOwned = !entry.isOwned;
   updateSlotOwnedUI(slot);
+  event.currentTarget.blur();
   updateSquadChemistry();
   status.textContent = `${getCardName(entry.card)} marked as ${entry.isOwned ? 'owned.' : 'not owned.'}`;
 }

@@ -44,6 +44,7 @@ export function createPitchExcludeButton(card) {
   setCardAction(button, excluded ? 'removeExclusion' : 'exclude');
   button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></svg>';
   button.addEventListener('click', event => {
+    event.preventDefault();
     event.stopPropagation();
     try {
       if (store.getState().excludedCardVersionIds.includes(id)) {
@@ -54,6 +55,7 @@ export function createPitchExcludeButton(card) {
         toast(null, 'warning', 'excludedSuccess');
       }
     } catch (error) { toast(error.message); }
+    event.currentTarget.blur();
   });
   return button;
 }
