@@ -111,6 +111,7 @@ const budgetWarning = document.querySelector('#budget-warning');
 const totalCostSummary = document.querySelector('.total-cost-summary');
 const chemistryBreakdown = document.querySelector('#chemistry-breakdown');
 const modal = document.querySelector('#player-modal');
+if (modal && modal.parentElement !== document.body) document.body.append(modal);
 const modalTitle = document.querySelector('#modal-title');
 const modalDescription = document.querySelector('#modal-description');
 const modalPlayerSearchInput = document.querySelector('#modal-player-search-input');
