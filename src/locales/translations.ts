@@ -5,8 +5,8 @@ export const translations = {
       title: 'PLAYER DATABASE', subtitle: 'Player DB', searchResult: 'Search Results',
       resultCount: 'Showing {current} of {total} players', resetAll: 'Reset All',
       filters: {
-        ovrPrice: 'OVR / Price', positionRoles: 'Position / Roles', smWf: 'SM / WF', playstyles: 'PlayStyles',
-        affiliation: 'Affiliation', cardRarity: 'Card Rarity', detailedStats: 'Detailed Stats', physicalBody: 'Physical & Body',
+        ovrPrice: 'OVR·Price', positionRoles: 'Pos·Roles', smWf: 'SM / WF', playstyles: 'PlayStyles',
+        affiliation: 'Affiliation', cardRarity: 'Rarity', detailedStats: 'Stats', physicalBody: 'Physical',
       },
       positionModal: {
         title: 'Select Positions', subtitle: 'Select multiple positions to filter',
@@ -50,8 +50,8 @@ export const translations = {
       title: '선수 데이터베이스', subtitle: '선수 DB', searchResult: '선수 검색 결과',
       resultCount: '전체 {total}명 중 {current}명 표시', resetAll: '전체 초기화',
       filters: {
-        ovrPrice: 'OVR / 가격', positionRoles: '포지션 / 역할', smWf: '개인기 / 약발', playstyles: 'PlayStyles',
-        affiliation: '소속', cardRarity: '카드 버전', detailedStats: '세부 스탯', physicalBody: '피지컬 & 체형',
+        ovrPrice: 'OVR·가격', positionRoles: '포지션·역할', smWf: '개인기·약발', playstyles: 'PlayStyles',
+        affiliation: '소속', cardRarity: '카드 버전', detailedStats: '세부 스탯', physicalBody: '피지컬·체형',
       },
       positionModal: {
         title: '포지션 선택', subtitle: '여러 포지션을 선택하세요',

@@ -2480,6 +2480,73 @@ body.is-squad-active .app-header { position: sticky; top: 0; flex: none; width: 
   max-height: 75vh; max-height: 75dvh; overflow-y: auto;
   transform: none; animation: none; transition: opacity .18s ease; transform-origin: top left;
 }
+@media (width < 768px) {
+  .players-filters .filters-content {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    align-items: stretch;
+    overflow: visible;
+    padding: 9px 10px;
+  }
+  .players-filters .filter-accordion.command-filter,
+  .players-filters .filter-accordion.command-filter[data-filter-section] {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+  .players-filters .command-filter .filter-accordion-trigger {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    min-height: 38px;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 8px 10px;
+  }
+  .players-filters .command-trigger-left {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+  }
+  .players-filters .command-label {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .players-filters .command-trigger-right {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+  }
+  .players-filters .command-summary {
+    min-width: 18px;
+    height: 18px;
+    justify-content: center;
+    border-radius: 999px;
+    padding: 0 4px;
+    color: #0b0e14;
+    background: #34d399;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 18px;
+  }
+  .players-filters .command-chevron { margin-left: 0; }
+  .players-filters .command-filter[data-filter-section] > .filter-accordion-content {
+    position: fixed;
+    top: 150px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+    transform-origin: top center;
+  }
+}
 .players-filters #stats-filter-options { width: 900px; max-width: min(calc(100vw - 24px), calc(100% - 24px)); }
 #detailed-stats-form { max-height: none; }
 #detailed-stats-form .stats-filter-grid { overflow: visible; flex: none; grid-template-columns: minmax(0, 1fr); }

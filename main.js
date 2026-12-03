@@ -865,6 +865,8 @@ function setupFilterCommandBar() {
     panel.classList.remove('is-closed');
     panel.classList.add('command-filter');
     trigger.replaceChildren();
+    const left = document.createElement('span');
+    left.className = 'command-trigger-left';
     const icon = document.createElement('span');
     icon.className = 'command-icon';
     icon.textContent = command.icon;
@@ -877,7 +879,11 @@ function setupFilterCommandBar() {
     const chevron = document.createElement('span');
     chevron.className = 'command-chevron';
     chevron.textContent = '⌄';
-    trigger.append(icon, label, summary, chevron);
+    left.append(icon, label);
+    const right = document.createElement('span');
+    right.className = 'command-trigger-right';
+    right.append(summary, chevron);
+    trigger.append(left, right);
     trigger.setAttribute('aria-haspopup', 'dialog');
     trigger.setAttribute('aria-expanded', 'false');
     content.setAttribute('role', 'dialog');
@@ -925,14 +931,14 @@ function closeCommandPopovers() {
 }
 
 function updateCommandSummaries() {
+  const ovrCount = Number(filters.minOvr !== '' || filters.maxOvr !== '')
+    + Number(filters.minPrice !== '' || filters.maxPrice !== '');
+  const positionCount = filters.positions.size + filters.selectedRoles.length;
+  const smWfCount = Number(Boolean(filters.minSm)) + Number(Boolean(filters.minWf));
   const summaries = {
-    positions: filters.positions.size
-      ? `${filters.positions.size}${filters.selectedRoles.length ? ` · Roles ${filters.selectedRoles.length}` : ''}` : '',
-    ovr: filters.minOvr !== '' || filters.maxOvr !== ''
-      ? `${filters.minOvr || 'Any'}–${filters.maxOvr || 'Any'}`
-      : (filters.minPrice !== '' || filters.maxPrice !== '' ? 'Price Set' : ''),
-    'sm-wf': filters.minSm || filters.minWf
-      ? `SM ${filters.minSm || '–'} · WF ${filters.minWf || '–'}` : '',
+    positions: positionCount || '',
+    ovr: ovrCount || '',
+    'sm-wf': smWfCount || '',
     playstyles: (filters.selectedNormalIds.length + filters.selectedPlusIds.length) || '',
     affiliation: [filters.nation, filters.league, filters.club].filter(Boolean).length || '',
     rarity: filters.rarities.size || '',
