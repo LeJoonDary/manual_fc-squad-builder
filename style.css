@@ -2679,6 +2679,54 @@ body.is-squad-active .app-header { position: sticky; top: 0; flex: none; width: 
 .modal-affiliation-popover > footer { position: sticky; bottom: -12px; display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; padding: 10px 0; background: #101d35; }
 .modal-affiliation-popover > footer button { padding: 7px 12px; border: 1px solid #475569; border-radius: 6px; background: #1e293b; color: #e2e8f0; cursor: pointer; }
 .modal-affiliation-popover > footer .modal-affiliation-apply { background: #5eead4; color: #042f2e; border-color: #5eead4; }
+
+.nation-options { border-color: rgba(71, 85, 105, .8); background: #111827; }
+.nation-options button { border-bottom: 1px solid rgba(255, 255, 255, .05); color: #f8fafc; }
+.nation-options button:hover, .nation-options button:focus-visible { background: #1e3a5f; }
+.nation-options button[aria-pressed="true"] { color: #f8fafc; background: #064e3b; }
+.searchable-select-panel { border-color: rgba(71, 85, 105, .8); background: #111827; }
+.searchable-select-panel > input { color: #f8fafc; background: #131b2e; }
+
+@media (max-width: 767px) {
+  .nation-picker img { width: 24px; height: 16px; flex: 0 0 24px; border-radius: 2px; object-fit: cover; outline: 1px solid rgba(255, 255, 255, .2); outline-offset: -1px; filter: saturate(1.18) contrast(1.06); }
+  .mobile-filter-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; align-items: end; justify-items: center; padding: 8px 8px max(8px, env(safe-area-inset-bottom)); }
+  .mobile-filter-overlay[hidden] { display: none; }
+  .mobile-filter-backdrop { position: absolute; inset: 0; width: 100%; border: 0; padding: 0; background: rgb(0 0 0 / 60%); }
+  .mobile-filter-sheet { position: relative; z-index: 1; display: flex; width: 100%; height: 74vh; height: 74dvh; max-height: 82vh; max-height: 82dvh; min-height: 0; flex-direction: column; overflow: hidden; border: 1px solid rgba(148,163,184,.25); border-radius: 16px; padding: 10px 12px; color: #e2e8f0; background: #0f172a; box-shadow: 0 -12px 40px rgb(0 0 0 / 35%); }
+  .mobile-filter-sheet.is-compact { height: auto; max-height: 80vh; max-height: 80dvh; }
+  .mobile-filter-header { display: flex; min-height: 36px; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; }
+  .mobile-filter-header h2 { margin: 0; color: #f1f5f9; font-size: 16px; }
+  .mobile-filter-title { color: inherit; font-size: inherit; font-weight: inherit; }
+  .mobile-filter-close { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border: 1px solid #334155; border-radius: 10px; color: #e2e8f0; background: #1e293b; font-size: 18px; }
+  .mobile-filter-tabs { display: flex; min-height: 38px; flex: 0 0 auto; gap: 6px; overflow-x: auto; padding: 0 0 8px; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .mobile-filter-tabs[hidden] { display: none; }
+  .mobile-filter-tabs::-webkit-scrollbar { display: none; }
+  .mobile-filter-tab { min-width: 42px; min-height: 30px; flex: 0 0 auto; border: 1px solid #334155; border-radius: 999px; padding: 4px 10px; color: #94a3b8; background: #172033; font-size: 11px; font-weight: 800; }
+  .mobile-filter-tab[aria-pressed="true"] { border-color: #34d399; color: #052e25; background: #34d399; }
+  .mobile-filter-body { min-height: 0; flex: 1 1 auto; overflow-x: hidden; overflow-y: auto; padding: 2px 2px 10px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .mobile-filter-body > .filter-accordion-content { position: static !important; inset: auto !important; display: block !important; width: 100% !important; max-width: none !important; max-height: none !important; overflow: visible !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; opacity: 1 !important; background: transparent !important; box-shadow: none !important; transform: none !important; animation: none !important; pointer-events: auto !important; }
+  .mobile-filter-sheet.is-stats .mobile-filter-body { display: flex; overflow: hidden; }
+  .mobile-filter-sheet.is-stats .mobile-filter-body > .filter-accordion-content { display: flex !important; min-height: 0; flex: 1 1 auto; flex-direction: column; }
+  .mobile-filter-body .affiliation-select-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .mobile-filter-body .nation-options { max-height: min(45vh, 400px); max-height: min(45dvh, 400px); border-color: rgba(71,85,105,.8); background: #111827; }
+  .mobile-filter-body .affiliation-select-grid label { color: #f8fafc; font-size: 12px; }
+  .mobile-filter-body .playstyle-filter-columns { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .mobile-filter-body .playstyle-filter-item { grid-template-rows: 26px 36px 36px; gap: 4px; padding: 6px; border-radius: 8px; overflow: visible; }
+  .mobile-filter-body .playstyle-filter-item p { min-width: 0; height: 26px; font-size: 10px; line-height: 1.15; font-weight: 500; text-align: center; overflow-wrap: anywhere; }
+  html[lang="ko"] .mobile-filter-body .playstyle-filter-item p { word-break: keep-all; }
+  .mobile-filter-body .playstyle-filter-button { width: 36px; height: 36px; }
+  .mobile-filter-body .playstyle-filter-button img { width: 32px; height: 32px; }
+  .mobile-filter-actions { display: flex; flex: 0 0 auto; gap: 8px; padding: 8px 12px; border-top: 1px solid rgba(148,163,184,.16); background: #0f172a; }
+  .mobile-filter-actions button { min-height: 38px; flex: 1; border: 1px solid #334155; border-radius: 9px; padding: 8px 12px; color: #e2e8f0; background: #1e293b; font-weight: 700; }
+  .mobile-filter-actions .mobile-filter-apply { border-color: #34d399; color: #052e25; background: #34d399; }
+  .mobile-filter-body #detailed-stats-form { display: flex; width: 100%; min-height: 0; max-height: none; flex: 1 1 auto; flex-direction: column; overflow: hidden; }
+  .mobile-filter-body #detailed-stats-form .stats-filter-grid { display: grid; min-height: 0; flex: 1 1 auto; grid-template-columns: minmax(0,1fr); gap: 8px; overflow-x: hidden; overflow-y: auto; padding: 2px 3px 8px; overscroll-behavior: contain; }
+  .mobile-filter-body #detailed-stats-form .stats-actions { display: none; }
+  .mobile-filter-body #stats-validation { flex: 0 0 auto; margin: 0; }
+  .tactical-roles-dialog .role-filter-list { overflow: visible; }
+}
+
+/* Club names stay raw; league metadata disambiguates the displayed options. */
 @media (width < 768px) {
   #player-modal .recommendation-tabs-row { flex-direction: column; align-items: stretch; gap: 0; }
   #player-modal .recommendation-tabs-row > .recommendation-tabs { flex: none; width: 100%; }

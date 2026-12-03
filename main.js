@@ -156,10 +156,12 @@ const maxAgeInput = document.querySelector('#max-age');
 const nationFilter = document.querySelector('#nation-filter');
 const leagueFilter = document.querySelector('#league-filter');
 const clubFilter = document.querySelector('#club-filter');
-let mobileStatsOverlay = null;
-let mobileStatsSheet = null;
-let mobileStatsFormHome = null;
-let mobileStatsPreviousOverflow = null;
+let mobileFilterOverlay = null;
+let mobileFilterSheet = null;
+let mobileFilterContentMount = null;
+let activeMobileFilter = null;
+const mobileFilterAnchors = new Map();
+let mobileFilterPreviousOverflow = null;
 renderStatInputs(document.querySelector('.stats-filter-grid'));
 // Vanilla DOM 구조에서 <FilterBar /> 마운트와 동일한 역할을 합니다.
 // 검색 헤더 바로 아래, 선수 그리드 바로 위에 기존 필터 DOM을 배치합니다.
@@ -593,7 +595,7 @@ document.querySelector('#detailed-stats-form').addEventListener('submit', event 
   document.querySelector('#stats-validation').textContent = '';
   searchPlayers();
   const statsPanel = document.querySelector('[data-filter-section="stats"]');
-  closeMobileStatsSheet();
+  closeMobileFilterSheet();
   statsPanel.classList.remove('is-command-open');
   const statsTrigger = statsPanel.querySelector('[data-filter-accordion]');
   statsTrigger.setAttribute('aria-expanded', 'false');
@@ -682,7 +684,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 document.addEventListener('pointerdown', (event) => {
-  if (mobileStatsOverlay?.contains(event.target)) return;
+  if (mobileFilterOverlay?.contains(event.target)) return;
   const isInsidePopover = event.composedPath().some((node) => node instanceof Element && node.classList.contains('command-filter'));
   if (!isInsidePopover) closeCommandPopovers();
 });
@@ -898,26 +900,34 @@ function setupFilterCommandBar() {
     // 슬라이더, input, button의 기본 동작은 취소하지 않고 문서 바깥 클릭 감지로의 전파만 막습니다.
     content.addEventListener('pointerdown', (event) => event.stopPropagation());
     content.addEventListener('click', (event) => event.stopPropagation());
+    const anchor = document.createComment(`mobile-filter-${section}`);
+    content.before(anchor);
+    mobileFilterAnchors.set(section, anchor);
   });
 
-  const statsContent = document.querySelector('#stats-filter-options');
   const statsForm = document.querySelector('#detailed-stats-form');
-  mobileStatsFormHome = document.createComment('mobile-stats-form-home');
-  statsForm.before(mobileStatsFormHome);
+  statsForm.querySelectorAll('.detailed-stat-group').forEach(section => { section.dataset.statGroup = section.querySelector('h3').textContent; });
   const overlay = document.createElement('div');
-  overlay.className = 'mobile-stats-overlay';
+  overlay.className = 'mobile-filter-overlay';
   overlay.hidden = true;
-  overlay.innerHTML = '<button type="button" class="mobile-stats-backdrop" aria-label="Close detailed stats"></button><section class="mobile-stats-sheet" role="dialog" aria-modal="true" aria-labelledby="mobile-stats-title"><header class="mobile-stats-header"><h2 id="mobile-stats-title" data-i18n="playerDb.filters.detailedStats">Detailed Stats</h2><button type="button" class="mobile-stats-close" aria-label="Close detailed stats">✕</button></header><nav class="mobile-stats-tabs" aria-label="Stat categories"></nav><div class="mobile-stats-form-mount"></div></section>';
-  mobileStatsOverlay = overlay;
-  mobileStatsSheet = overlay.querySelector('.mobile-stats-sheet');
-  const tabs = overlay.querySelector('.mobile-stats-tabs');
+  overlay.innerHTML = '<button type="button" class="mobile-filter-backdrop" aria-label="Close"></button><section class="mobile-filter-sheet" role="dialog" aria-modal="true" aria-labelledby="mobile-filter-title"><header class="mobile-filter-header"><h2 id="mobile-filter-title"></h2><button type="button" class="mobile-filter-close" aria-label="Close">✕</button></header><nav class="mobile-filter-tabs" aria-label="Stat categories" hidden></nav><div class="mobile-filter-body"></div><footer class="mobile-filter-actions"><button type="button" class="mobile-filter-clear"></button><button type="button" class="mobile-filter-apply"></button></footer></section>';
+  mobileFilterOverlay = overlay;
+  mobileFilterSheet = overlay.querySelector('.mobile-filter-sheet');
+  mobileFilterContentMount = overlay.querySelector('.mobile-filter-body');
+  const updateMobileFilterActions = () => {
+    overlay.querySelector('.mobile-filter-clear').textContent = ui('Clear');
+    overlay.querySelector('.mobile-filter-apply').textContent = ui('Apply');
+  };
+  updateMobileFilterActions();
+  subscribeLanguage(updateMobileFilterActions);
+  const tabs = overlay.querySelector('.mobile-filter-tabs');
   const categories = [['ALL', 'ALL'], ['PAC', 'PACE'], ['SHO', 'SHOOTING'], ['PAS', 'PASSING'], ['DRI', 'DRIBBLING'], ['DEF', 'DEFENDING'], ['PHY', 'PHYSICAL'], ['GK', 'GOALKEEPING']];
   categories.forEach(([label, group], index) => {
     const button = document.createElement('button');
-    button.type = 'button'; button.className = 'mobile-stats-tab'; button.textContent = label;
+    button.type = 'button'; button.className = 'mobile-filter-tab'; button.textContent = label;
     button.dataset.statGroup = group; button.setAttribute('aria-pressed', String(index === 0));
     button.addEventListener('click', () => {
-      tabs.querySelectorAll('.mobile-stats-tab').forEach(tab => tab.setAttribute('aria-pressed', String(tab === button)));
+      tabs.querySelectorAll('.mobile-filter-tab').forEach(tab => tab.setAttribute('aria-pressed', String(tab === button)));
       document.querySelectorAll('#detailed-stats-form .detailed-stat-group').forEach(section => {
         section.hidden = group !== 'ALL' && section.dataset.statGroup !== group;
       });
@@ -926,12 +936,18 @@ function setupFilterCommandBar() {
     tabs.append(button);
   });
   document.body.append(overlay);
-  overlay.querySelector('.mobile-stats-backdrop').addEventListener('click', closeMobileStatsSheet);
-  overlay.querySelector('.mobile-stats-close').addEventListener('click', closeMobileStatsSheet);
-  mobileStatsSheet.addEventListener('pointerdown', event => event.stopPropagation());
-  mobileStatsSheet.addEventListener('click', event => event.stopPropagation());
-  overlay.addEventListener('click', event => { if (event.target === overlay) closeMobileStatsSheet(); });
-  statsForm.querySelectorAll('.detailed-stat-group').forEach(section => { section.dataset.statGroup = section.querySelector('h3').textContent; });
+  overlay.querySelector('.mobile-filter-backdrop').addEventListener('click', closeMobileFilterSheet);
+  overlay.querySelector('.mobile-filter-close').addEventListener('click', closeMobileFilterSheet);
+  overlay.querySelector('.mobile-filter-clear').addEventListener('click', clearMobileFilter);
+  overlay.querySelector('.mobile-filter-apply').addEventListener('click', () => {
+    if (activeMobileFilter === 'stats') { document.querySelector('#detailed-stats-form').requestSubmit(); return; }
+    searchPlayers();
+    const trigger = document.querySelector(`[data-filter-section="${activeMobileFilter}"] [data-filter-accordion]`);
+    closeMobileFilterSheet(); trigger?.focus();
+  });
+  mobileFilterSheet.addEventListener('pointerdown', event => event.stopPropagation());
+  mobileFilterSheet.addEventListener('click', event => event.stopPropagation());
+  overlay.addEventListener('click', event => { if (event.target === overlay) closeMobileFilterSheet(); });
 
   document.querySelectorAll('[data-rating-filter]').forEach((button) => {
     const rating = Number(button.dataset.ratingValue);
@@ -949,10 +965,10 @@ function toggleCommandPopover(section) {
   const accordion = document.querySelector(`[data-filter-section="${section}"]`);
   const shouldOpen = !accordion.classList.contains('is-command-open');
   closeCommandPopovers();
-  if (section === 'stats' && shouldOpen && window.matchMedia('(max-width: 767px)').matches) {
+  if (shouldOpen && window.matchMedia('(max-width: 767px)').matches) {
     accordion.classList.add('is-command-open');
     accordion.querySelector('[data-filter-accordion]').setAttribute('aria-expanded', 'true');
-    openMobileStatsSheet();
+    openMobileFilterSheet(section);
     return;
   }
   accordion.classList.toggle('is-command-open', shouldOpen);
@@ -960,31 +976,96 @@ function toggleCommandPopover(section) {
   if (shouldOpen) { fitOpenFilterPopovers(); requestAnimationFrame(fitOpenFilterPopovers); }
 }
 
-function openMobileStatsSheet() {
-  if (!mobileStatsOverlay || !mobileStatsOverlay.hidden) return;
-  const form = document.querySelector('#detailed-stats-form');
-  mobileStatsSheet.querySelector('.mobile-stats-form-mount').append(form);
-  mobileStatsOverlay.hidden = false;
-  mobileStatsPreviousOverflow = [document.documentElement.style.overflow, document.body.style.overflow];
+function openMobileFilterSheet(section) {
+  if (!mobileFilterOverlay || !mobileFilterOverlay.hidden) return;
+  activeMobileFilter = section;
+  const panel = document.querySelector(`[data-filter-section="${section}"]`);
+  const content = panel.querySelector('.filter-accordion-content');
+  content.setAttribute('role', 'region');
+  content.removeAttribute('aria-labelledby');
+  mobileFilterContentMount.append(content);
+  const title = panel.querySelector('.command-label')?.cloneNode(true);
+  title?.removeAttribute('id'); title?.classList.add('mobile-filter-title');
+  mobileFilterSheet.querySelector('.mobile-filter-header h2').replaceChildren(...(title ? [title] : [document.createTextNode('Filter')]));
+  const longSections = ['positions', 'playstyles', 'affiliation', 'rarity', 'stats', 'miscellaneous'];
+  mobileFilterSheet.classList.toggle('is-compact', !longSections.includes(section));
+  const tabs = mobileFilterSheet.querySelector('.mobile-filter-tabs');
+  tabs.hidden = section !== 'stats';
+  mobileFilterSheet.classList.toggle('is-stats', section === 'stats');
+  mobileFilterOverlay.hidden = false;
+  mobileFilterPreviousOverflow = [document.documentElement.style.overflow, document.body.style.overflow];
   document.documentElement.style.overflow = 'hidden';
   document.body.style.overflow = 'hidden';
-  mobileStatsOverlay.querySelector('.mobile-stats-tab').click();
-  mobileStatsOverlay.querySelector('.mobile-stats-close').focus();
+  if (section === 'stats') tabs.querySelector('.mobile-filter-tab').click();
+  mobileFilterSheet.querySelector('.mobile-filter-close').focus();
 }
 
-function closeMobileStatsSheet() {
-  if (!mobileStatsOverlay || mobileStatsOverlay.hidden) return;
-  const form = document.querySelector('#detailed-stats-form');
-  if (mobileStatsFormHome?.parentNode) mobileStatsFormHome.parentNode.insertBefore(form, mobileStatsFormHome.nextSibling);
-  mobileStatsOverlay.hidden = true;
-  if (mobileStatsPreviousOverflow) {
-    document.documentElement.style.overflow = mobileStatsPreviousOverflow[0];
-    document.body.style.overflow = mobileStatsPreviousOverflow[1];
-    mobileStatsPreviousOverflow = null;
+function closeMobileFilterSheet() {
+  if (!mobileFilterOverlay || mobileFilterOverlay.hidden) return;
+  const section = activeMobileFilter;
+  const restoreFocus = mobileFilterOverlay.contains(document.activeElement);
+  const anchor = mobileFilterAnchors.get(section);
+  const panel = document.querySelector(`[data-filter-section="${section}"]`);
+  const content = mobileFilterContentMount.querySelector('.filter-accordion-content');
+  if (anchor?.parentNode && content) {
+    content.setAttribute('role', 'dialog');
+    content.setAttribute('aria-labelledby', panel.querySelector('.command-label').id);
+    anchor.parentNode.insertBefore(content, anchor.nextSibling);
   }
-  const panel = document.querySelector('[data-filter-section="stats"]');
+  mobileFilterOverlay.hidden = true;
+  if (mobileFilterPreviousOverflow) {
+    document.documentElement.style.overflow = mobileFilterPreviousOverflow[0];
+    document.body.style.overflow = mobileFilterPreviousOverflow[1];
+    mobileFilterPreviousOverflow = null;
+  }
   panel?.classList.remove('is-command-open');
   panel?.querySelector('[data-filter-accordion]')?.setAttribute('aria-expanded', 'false');
+  activeMobileFilter = null;
+  if (restoreFocus) panel?.querySelector('[data-filter-accordion]')?.focus();
+}
+
+function clearMobileFilter() {
+  switch (activeMobileFilter) {
+    case 'ovr':
+      ['#min-ovr', '#max-ovr', '#min-price', '#max-price'].forEach(selector => {
+        const input = document.querySelector(selector); input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      break;
+    case 'positions':
+      document.querySelectorAll('[data-position-filter].is-selected').forEach(button => button.click());
+      filters.selectedRoles = [];
+      renderRoleFilterRows();
+      break;
+    case 'sm-wf':
+      if (filters.minSm) document.querySelector(`[data-rating-filter="sm"][data-rating-value="${filters.minSm}"]`)?.click();
+      if (filters.minWf) document.querySelector(`[data-rating-filter="wf"][data-rating-value="${filters.minWf}"]`)?.click();
+      break;
+    case 'playstyles':
+      document.querySelectorAll('.playstyle-filter-button.is-selected').forEach(button => button.click());
+      requireAllPlaystyles.checked = false;
+      requireAllPlaystyles.dispatchEvent(new Event('change', { bubbles: true }));
+      [minPlaystylesInput, maxPlaystylesInput, minPlaystylesPlusInput, maxPlaystylesPlusInput].forEach(input => {
+        input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      break;
+    case 'affiliation':
+      [nationFilter, leagueFilter, clubFilter].forEach(select => {
+        select.value = ''; select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      break;
+    case 'rarity':
+      document.querySelectorAll('[data-rarity-filter].is-selected').forEach(button => button.click());
+      break;
+    case 'stats':
+      resetStatInputs(); searchPlayers();
+      break;
+    case 'miscellaneous':
+      document.querySelectorAll('[data-misc-filter].is-selected').forEach(button => button.click());
+      [minHeightInput, maxHeightInput, minWeightInput, maxWeightInput, minAgeInput, maxAgeInput].forEach(input => {
+        input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      break;
+  }
 }
 
 function fitOpenFilterPopovers() {
@@ -996,7 +1077,7 @@ function fitOpenFilterPopovers() {
 window.addEventListener('resize', fitOpenFilterPopovers);
 
 function closeCommandPopovers() {
-  closeMobileStatsSheet();
+  closeMobileFilterSheet();
   document.querySelectorAll('.command-filter.is-command-open').forEach((panel) => {
     panel.classList.remove('is-command-open');
     panel.querySelector('[data-filter-accordion]').setAttribute('aria-expanded', 'false');

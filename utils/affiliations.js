@@ -75,7 +75,7 @@ export function renderSearchableSelect(select, rows, settings = {}) {
       const input = picker.querySelector('input');
       input.value = '';
       input.dispatchEvent(new Event('input'));
-      input.focus();
+      if (window.matchMedia?.('(pointer: fine)').matches) input.focus();
     });
   }
   const optionsData = [...select.options].map(option => ({
