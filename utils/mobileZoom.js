@@ -1,21 +1,25 @@
 // Reset the pitch-only zoom before opening overlays. Browser-level zoom is disabled in the viewport metadata.
 const MIN_SCALE = 1;
 const MAX_SCALE = 2.0;
+const EXTRA_BOTTOM_PAN = 96;
+const EXTRA_HORIZONTAL_PAN = 90;
 
 export function createPitchZoom(root) {
   if (!root) return { reset() {}, destroy() {} };
   const layer = root.querySelector('.pitch-zoom-layer');
   if (!layer) return { reset() {}, destroy() {} };
-  let scale = 1, x = 0, y = 0, gesture = null, releasedUntilTouchEnd = false;
-  let overscrollStartX = null, overscrollStartY = null, resetTimer;
-  const bottomExtra = 56, releaseThreshold = 75;
+  let scale = 1, x = 0, y = 0, gesture = null, releasedUntilTouchEnd = false, resetTimer;
+  const releaseThreshold = 75;
   const bounds = currentScale => {
     const rect = root.getBoundingClientRect();
     const width = rect.width || root.clientWidth || 0;
     const height = rect.height || root.clientHeight || 0;
-    const maxX = (width * (currentScale - 1)) / 2;
+    const extraRatio = Math.min(1, Math.max(0, (currentScale - 1) / 0.3));
+    const extraBottom = EXTRA_BOTTOM_PAN * extraRatio;
+    const extraHorizontal = EXTRA_HORIZONTAL_PAN * extraRatio;
+    const maxX = (width * (currentScale - 1)) / 2 + extraHorizontal;
     const maxY = (height * (currentScale - 1)) / 2;
-    return { minX: -maxX, maxX, minY: -maxY - bottomExtra, maxY };
+    return { minX: -maxX, maxX, minY: -maxY - extraBottom, maxY };
   };
   const finiteState = () => {
     if (!Number.isFinite(scale)) scale = 1;
@@ -36,7 +40,7 @@ export function createPitchZoom(root) {
     root.style.touchAction = scale > 1.01 ? 'none' : 'pan-y';
   };
   const reset = (smooth = false) => {
-    clearTimeout(resetTimer); gesture = null; overscrollStartX = overscrollStartY = null;
+    clearTimeout(resetTimer); gesture = null;
     if (smooth) {
       layer.style.transition = 'transform 200ms ease-out';
       scale = 1; x = 0; y = 0; render();
@@ -59,7 +63,7 @@ export function createPitchZoom(root) {
       if (browserZoomed()) { gesture = null; return; }
       const mid = center(event.touches);
       gesture = { mode: 'pinch', distance: distance(event.touches), scale, x, y, mid };
-      overscrollStartY = null; return;
+      return;
     }
     if (event.touches.length === 1 && scale > 1.01
       && !event.target.closest('button, a, input, select, summary, [role="button"]')) {
@@ -94,22 +98,18 @@ export function createPitchZoom(root) {
     const clampedX = Math.min(limit.maxX, Math.max(limit.minX, proposedX));
     const clampedY = Math.min(limit.maxY, Math.max(limit.minY, proposedY));
     const atBottom = y <= limit.minY + 0.5 && proposedY < limit.minY && clampedY <= limit.minY + 0.5;
-    if (atBottom && dy < 0) {
-      if (overscrollStartY === null) overscrollStartY = gesture.lastY;
-      if (overscrollStartY - touch.clientY >= releaseThreshold) { releaseToPage(); return; }
-    } else if (proposedY >= limit.minY) overscrollStartY = null;
+    const bottomOverscroll = limit.minY - proposedY;
+    if (atBottom && dy < 0 && bottomOverscroll >= releaseThreshold) { releaseToPage(); return; }
     const horizontalDominant = Math.abs(dx) > Math.abs(dy) * 1.2;
-    const atLeft = x >= limit.maxX - 0.5 && proposedX > limit.maxX && clampedX >= limit.maxX - 0.5;
-    const atRight = x <= limit.minX + 0.5 && proposedX < limit.minX && clampedX <= limit.minX + 0.5;
-    if (horizontalDominant && ((atLeft && dx > 0) || (atRight && dx < 0))) {
-      if (overscrollStartX === null) overscrollStartX = gesture.lastX;
-      if (Math.abs(touch.clientX - overscrollStartX) >= releaseThreshold) { releaseAtSide(); return; }
-    } else if (!horizontalDominant || (!atLeft && !atRight)) overscrollStartX = null;
+    const atLeft = x <= limit.maxX + 0.5 && proposedX > limit.maxX && clampedX >= limit.maxX - 0.5;
+    const atRight = x >= limit.minX - 0.5 && proposedX < limit.minX && clampedX <= limit.minX + 0.5;
+    const sideOverscroll = atLeft ? proposedX - limit.maxX : atRight ? limit.minX - proposedX : 0;
+    if (horizontalDominant && sideOverscroll >= releaseThreshold) { releaseAtSide(); return; }
     x = clampedX; y = clampedY;
     gesture.lastX = touch.clientX; gesture.lastY = touch.clientY; render();
   };
   const end = event => {
-    if (!event.touches?.length) { releasedUntilTouchEnd = false; overscrollStartX = overscrollStartY = null; gesture = null; return; }
+    if (!event.touches?.length) { releasedUntilTouchEnd = false; gesture = null; return; }
     if (releasedUntilTouchEnd) return;
     if (event.touches.length === 1 && scale > 1.01) {
       const t = event.touches[0]; gesture = { mode: 'pan', startX: t.clientX, startY: t.clientY, lastX: t.clientX, lastY: t.clientY, x, y };

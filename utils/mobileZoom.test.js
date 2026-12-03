@@ -48,7 +48,7 @@ it('does not alter desktop pitch behavior', () => {
   expect(root.querySelector('.pitch-zoom-layer').style.transform).toBe('translate3d(0px, 0px, 0) scale(1)'); zoom.destroy();
 });
 
-it('clamps pan to the measured edges while retaining 56px lower reach', () => {
+it('clamps pan to the symmetric measured edges with expanded lower and side reach', () => {
   const root = setup(); const zoom = createPitchZoom(root); const grass = root.querySelector('.pitch-grass');
   const start = new Event('touchstart', { bubbles: true }); Object.defineProperty(start, 'touches', { value: touches([[10, 10]]) }); grass.dispatchEvent(start);
   // Move to the pan bounds at the initial scale > 1 from a simulated zoomed transform.
@@ -59,7 +59,7 @@ it('clamps pan to the measured edges while retaining 56px lower reach', () => {
   const pinchEnd = new Event('touchend', { bubbles: true }); Object.defineProperty(pinchEnd, 'touches', { value: [] }); grass.dispatchEvent(pinchEnd);
   const panStart = new Event('touchstart', { bubbles: true }); Object.defineProperty(panStart, 'touches', { value: touches([[10, 10]]) }); grass.dispatchEvent(panStart);
   const panMove = new Event('touchmove', { bubbles: true, cancelable: true }); Object.defineProperty(panMove, 'touches', { value: touches([[1000, 1000]]) }); grass.dispatchEvent(panMove);
-  expect(layer.style.transform).toBe('translate3d(150px, 200px, 0) scale(2)');
+  expect(layer.style.transform).toBe('translate3d(240px, 200px, 0) scale(2)');
   expect(root.style.touchAction).toBe('none'); zoom.destroy();
 });
 it('releases to page scroll only after 75px overscroll past the lower boundary', () => {
@@ -71,10 +71,11 @@ it('releases to page scroll only after 75px overscroll past the lower boundary',
   const move = points => { const e = new Event('touchmove', { bubbles: true, cancelable: true }); Object.defineProperty(e, 'touches', { value: touches(points) }); grass.dispatchEvent(e); return e; };
   const end = points => { const e = new Event('touchend', { bubbles: true }); Object.defineProperty(e, 'touches', { value: touches(points) }); grass.dispatchEvent(e); };
   start([[0, 0], [20, 0]]); move([[-30, 0], [70, 0]]); end([]); // Zoom to 2.2x.
-  start([[100, 100]]); move([[100, -800]]); // Reach the lower pan edge, but do not yet release.
-  const small = move([[100, -850]]);
+  // At 2x, the expanded lower edge is -296px. Reach it first, then measure overscroll.
+  start([[100, 100]]); move([[100, -196]]);
+  const small = move([[100, -246]]);
   expect(small.defaultPrevented).toBe(true); expect(scrollBy).not.toHaveBeenCalled();
-  move([[100, -930]]);
+  move([[100, -276]]);
   expect(root.querySelector('.pitch-zoom-layer').style.transform).toBe('translate3d(0px, 0px, 0) scale(1)');
   expect(root.style.touchAction).toBe('pan-y');
   expect(scrollBy).toHaveBeenCalledWith({ top: 140, behavior: 'smooth' });
@@ -89,9 +90,10 @@ it('releases at horizontal edges after 75px horizontal dominant overscroll witho
   const move = points => { const e = new Event('touchmove', { bubbles: true, cancelable: true }); Object.defineProperty(e, 'touches', { value: touches(points) }); grass.dispatchEvent(e); return e; };
   const end = points => { const e = new Event('touchend', { bubbles: true }); Object.defineProperty(e, 'touches', { value: touches(points) }); grass.dispatchEvent(e); };
   start([[0, 0], [20, 0]]); move([[-10, 0], [30, 0]]); end([]); // 2x zoom.
-  start([[0, 0]]); move([[150, 0]]); // Reach the positive X boundary.
-  move([[220, 0]]);
-  move([[230, 0]]);
+  start([[0, 0]]); move([[240, 0]]); // Reach the expanded positive X boundary.
+  move([[290, 0]]); // The first 50px beyond the edge do not release.
+  expect(root.querySelector('.pitch-zoom-layer').style.transform).toContain('scale(2)');
+  move([[320, 0]]); // 80px beyond the edge releases.
   expect(root.querySelector('.pitch-zoom-layer').style.transform).toBe('translate3d(0px, 0px, 0) scale(1)');
   expect(root.style.touchAction).toBe('pan-y'); expect(scrollBy).not.toHaveBeenCalled();
   move([[400, 0]]); expect(root.querySelector('.pitch-zoom-layer').style.transform).toContain('scale(1)');
