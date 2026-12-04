@@ -3,6 +3,11 @@
       "target": {
         "namespace": "android_app",
         "package_name": "net.metaxi.app",
-        "sha256_cert_fingerprints": ["14:8B:C5:75:69:79:B4:51:3A:B5:1C:B2:5A:6A:E2:87:F2:13:38:17:D1:CF:14:7F:ED:87:0F:3F:54:3B:31:A7"]
+        "sha256_cert_fingerprints": [
+          "14:8B:C5:75:69:79:B4:51:3A:B5:1C:B2:5A:6A:E2:87:F2:13:38:17:D1:CF:14:7F:ED:87:0F:3F:54:3B:31:A7",
+          "86:87:A1:27:51:04:84:41:B7:7F:56:D5:D1:A3:8F:99:42:9D:04:5B:07:91:94:A8:63:83:32:EF:3C:9F:AE:DB",
+          "C4:41:38:66:D4:78:3B:12:DE:C5:F7:FD:A8:19:E1:7C:F6:48:C1:F0:38:5E:BE:86:FC:AB:03:63:9F:7A:54:A5",
+          "D9:B6:5F:39:8B:D8:F0:B4:E7:0E:35:33:C2:EF:2F:F4:5A:6C:F0:F7:3A:3A:C7:74:0A:1F:DD:FA:1A:AA:EC:D1"
+      ]
       }
     }]
