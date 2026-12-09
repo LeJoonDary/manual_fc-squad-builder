@@ -1169,6 +1169,8 @@ body.is-squad-active .app-header-inner { height: 52px; min-height: 0; }
 .alternative-dialog button:focus-visible { outline: 2px solid #34d399; outline-offset: 3px; }
 .alternative-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 16px; }
 .recommendation-empty-state { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px; text-align: center; }
+.swap-player-dialog .recommendation-empty-state { grid-column: 1 / -1; box-sizing: border-box; width: 100%; min-height: 280px; justify-content: center; padding: 48px 16px; text-align: center; }
+.swap-player-dialog .recommendation-empty-state > p { max-width: 42rem; margin: 0; text-align: center; }
 .recommendation-empty-state .list-message { margin: 0; }
 .recommendation-reset-button { border: 1px solid rgba(52, 211, 153, .45); border-radius: 999px; padding: 7px 12px; color: #d1fae5; background: rgba(16, 185, 129, .14); font-size: 12px; font-weight: 700; cursor: pointer; }
 .recommendation-reset-button:hover { background: rgba(16, 185, 129, .24); }
@@ -2963,6 +2965,22 @@ body.is-squad-active .app-header { position: sticky; top: 0; flex: none; width: 
 /* Shared acquisition switch beside picker recommendation tabs. */
 .recommendation-controls-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .recommendation-controls-row > .recommendation-tabs { min-width: 0; }
+.swap-player-dialog .recommendation-controls-row > .recommendation-tabs { flex-wrap: nowrap; }
+@media (min-width: 768px) {
+  .swap-player-dialog .recommendation-toolbar { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 12px; background: rgba(255,255,255,.03); }
+  .swap-player-dialog .recommendation-controls-row { display: flex; width: 100%; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0; }
+  .swap-player-dialog .recommendation-tabs { flex-wrap: nowrap; margin: 0; }
+  .swap-player-dialog .recommendation-controls-row .recommendation-tabs button,
+  .swap-player-dialog .recommendation-controls-row .acquisition-toggle { box-sizing: border-box; height: 36px; }
+  .swap-player-dialog .recommendation-controls-row .recommendation-tabs button { padding: 7px 10px; font-size: 12px; }
+  .swap-player-dialog .recommendation-controls-row .acquisition-toggle { border-radius: 8px; }
+  .swap-player-dialog .recommendation-prices { display: flex; width: 100%; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 0; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.05); }
+  .swap-player-dialog .recommendation-prices .budget-input-wrap { box-sizing: border-box; flex: 0 0 142px; width: 142px; min-width: 142px; height: 36px; }
+  .swap-player-dialog .recommendation-prices > button,
+  .swap-player-dialog .recommendation-price-tail > button { box-sizing: border-box; flex: 1 1 0; min-width: 0; height: 36px; padding: 6px 8px; font-size: 12px; text-align: center; }
+  .swap-player-dialog .recommendation-price-tail { display: contents; }
+  .swap-player-dialog .recommendation-price-tail > button:last-child { flex: 0 0 132px; padding-inline: 14px; }
+}
 .acquisition-toggle { appearance: none; -webkit-appearance: none; display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; border: 1px solid rgb(51 65 85 / .8); border-radius: 999px; padding: 7px 10px; background: #0d1628; color: #94a3b8; font: inherit; font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .acquisition-toggle:hover { color: #e2e8f0; }
 .acquisition-toggle[aria-checked="true"] { background: rgb(16 185 129 / .15); border-color: rgb(52 211 153 / .5); color: #a7f3d0; }

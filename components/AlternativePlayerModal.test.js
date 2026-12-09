@@ -146,6 +146,10 @@ it('includes acquisition cards by default and reloads immediately when toggled',
   await modal.open('CM');
   expect(load.mock.calls[0][3].includeAcquisitionCards).toBe(true);
   const toggle = [...document.querySelectorAll('button')].find(b => b.textContent === 'Include SBC / OBJ / Token');
+  const toolbar = document.querySelector('.recommendation-toolbar');
+  expect(toolbar).not.toBeNull();
+  expect(toolbar.querySelector('.recommendation-controls-row')).not.toBeNull();
+  expect(toolbar.querySelector('.recommendation-prices')).not.toBeNull();
   expect(toggle.getAttribute('role')).toBe('switch');
   expect(toggle.getAttribute('aria-checked')).toBe('true');
   expect(toggle.querySelector('.slot-chem-switch-track')).not.toBeNull();

@@ -101,7 +101,11 @@ export function createRecommendationControls({ mode = 'empty', lockedCount = 1, 
     toggle.onclick = () => { dispose(); onIncludeAcquisitionCards(!includeAcquisitionCards); };
     row.append(toggle);
   }
-  element.append(row, prices);
+  if (mode === 'replace') {
+    const toolbar = document.createElement('div'); toolbar.className = 'recommendation-toolbar';
+    toolbar.append(row, prices);
+    element.append(toolbar);
+  } else element.append(row, prices);
   if (mode === 'empty' && lockedCount === 0) {
     const hint = document.createElement('p'); hint.className = 'recommendation-hint';
     hint.textContent = recommendationText('피치에 선수를 1명 이상 배치하면 활성화됩니다', 'Place 1+ player on the pitch to unlock');
