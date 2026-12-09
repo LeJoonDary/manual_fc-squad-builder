@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'metaxi_preferred_select_tab_v1';
-const TABS = ['all_meta', 'meta_synergy', 'chem_boost'];
+const TABS = ['all_meta', 'chem_boost'];
 
 /** Player Select preference stays separate from replacement tabs and fallback. */
 export function createEmptySlotTabState() {

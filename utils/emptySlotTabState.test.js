@@ -7,7 +7,8 @@ test('retains all-meta while the user selects consecutive core players',()=>{
   const state=createEmptySlotTabState();
   for(const count of [0,1,2,3,4]) expect(state.active(count)).toBe('all_meta');
 });
-test.each(['meta_synergy','chem_boost'])('remembers %s across modal openings',tab=>{
+test('remembers Best Chem across modal openings',()=>{
+  const tab='chem_boost';
   const state=createEmptySlotTabState();state.select(tab,2);
   expect(state.active(2)).toBe(tab);expect(state.active(3)).toBe(tab);
 });
@@ -17,7 +18,7 @@ test('zero other players falls back without overwriting the preference',()=>{
   expect(state.select('meta_synergy',0)).toBe('all_meta');
 });
 
-test.each(['all_meta', 'meta_synergy', 'chem_boost'])('restores %s without writing until a valid user selection', tab => {
+test.each(['all_meta', 'chem_boost'])('restores %s without writing until a valid user selection', tab => {
   const storage = { getItem: vi.fn(() => tab), setItem: vi.fn() };
   const state = createEmptySlotTabState();
   expect(state.active(1)).toBe('all_meta');
@@ -40,7 +41,8 @@ test('invalid values and blocked storage retain a usable default and session pre
   blocked.restore(() => { throw Error('blocked'); });
   expect(blocked.active(1)).toBe('all_meta');
 });
-test('preferences are in-memory and independent',()=>{
+test('removed Meta + Synergy preference is rejected',()=>{
   const state=createEmptySlotTabState();state.select('meta_synergy',1);
   expect(createEmptySlotTabState().active(1)).toBe('all_meta');
+  expect(state.active(1)).toBe('all_meta');
 });

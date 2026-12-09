@@ -8,8 +8,12 @@ const options = (extra = {}) => ({ formation: '4-3-3', slotPosition: 'CM', total
   currentSquad: { LB: locked(card(1, { position: 'LB' })) }, ...extra });
 const run = (cards: any[], extra = {}) => recommend(null as any, options(extra), cards);
 
-test('unlocked pitch players enable synergy mode', async () => {
-  expect(await run([card(2)], { sort: 'meta_synergy', currentSquad: { LB: { card: card(1), isLocked: false } } })).toHaveLength(1);
+test('Best Chem includes candidates regardless of link and lock state', async () => {
+  const result = await run([card(2), card(3,{clubId:'other',leagueId:'other',nationId:'FR'})], {
+    sort:'best_chem', currentSquad:{LB:{card:card(1),isLocked:false}},
+  });
+  expect(result).toHaveLength(2);
+  expect(result.every(row=>Number.isFinite(row.chemDelta))).toBe(true);
 });
 test.each(['LB', 'RB'])('explicit price permits 80–84 OVR %s and preserves auto-build ratio', async position => {
   const cheap = card(2, { position, overall: 83, price: 30000 });
@@ -29,15 +33,19 @@ test('DB price and lowered overall filters run before LIMIT', async () => {
   expect(calls).toContainEqual(['gte', 'overall', 80]);
   expect(query.range).toHaveBeenCalledWith(0, 299);
 });
-test('zero-delta league bridge remains in meta tab', async () => {
+test('Best Chem includes zero-delta candidates', async () => {
   const rows = await run([card(2, { nationId: 'FR' })]);
   expect(rows).toHaveLength(1);
   expect(rows[0].chemDelta).toBe(0);
-  expect(await run([card(2, { nationId: 'FR' })], { sort: 'instant_chem' })).toEqual([]);
+  const bestChem = await run([card(2, { nationId: 'FR' })], { sort: 'best_chem' });
+  expect(bestChem).toHaveLength(1);
+  expect(bestChem[0].chemDelta).toBe(0);
 });
-test('three leagues block unrelated new league; hero and icon expand league capacity', async () => {
+test('Best Chem keeps unlinked new leagues visible with warning; special cards still work', async () => {
   const squad = { LB: locked(card(1, { position: 'LB' })), RB: locked(card(2, { position: 'RB', leagueId: 'L2' })), GK: locked(card(3, { position: 'GK', leagueId: 'L3' })) };
-  expect(await run([card(20, { leagueId: 'L4', nationId: 'ZZ' })], { currentSquad: squad })).toEqual([]);
+  const unrelated = await run([card(20, { leagueId: 'L4', nationId: 'ZZ' })], { currentSquad: squad, sort:'best_chem' });
+  expect(unrelated).toHaveLength(1);
+  expect(unrelated[0].newLeagueWarning).toBe(true);
   for (const special of [{ isIcon: true }, { isHero: true, leagueId: 'L4' }]) {
     const currentSquad = { ...squad, LW: locked(card(4, { position: 'LW', ...special })) };
     expect(await run([card(20, { leagueId: 'L4' })], { currentSquad })).toHaveLength(1);
@@ -68,27 +76,27 @@ test('remaining budget reserves unowned pitch players and explicit cap wins', ()
   expect(getEmptySlotPriceCap(options({totalBudget:20000,slotMaxPrice:30000}))).toBe(30000);
 });
 
-test('instant chemistry keeps threshold fillers and sorts chemistry before meta', async () => {
+test('Best Chem sorts actual squad chemistry delta before pure meta', async () => {
   const currentSquad = {
     LB: locked(card(1, {position:'LB',nationId:'ES'})),
     RB: locked(card(2, {position:'RB',nationId:'FR'})),
   };
   const result = await run([card(20,{nationId:'DE',clubId:'other'}), card(21,{nationId:'ES',clubId:'C1'})], {
-    currentSquad, sort:'instant_chem',
+    currentSquad, sort:'best_chem',
   });
   expect(result).toHaveLength(2);
-  expect(result[0].card.id).toBe(21);
-  expect(result.every(r=>r.hitsDeficit || r.chemDelta>0)).toBe(true);
+  expect(result.map(row=>row.card.id)).toEqual([...result].sort((a,b)=>b.chemDelta-a.chemDelta
+    || b.metaScore-a.metaScore || b.card.overall-a.card.overall).map(row=>row.card.id));
 });
 
-test('recommendation exposes a finite slot metaScore without changing ranking score', async () => {
+test('recommendation exposes a finite pure metaScore and score', async () => {
   const result = await run([card(2), card(3, {meta_score:NaN})]);
   expect(result.length).toBeGreaterThan(0);
   for (const row of result) {
     expect(Number.isFinite(row.metaScore)).toBe(true);
     expect(row.metaScore).toBe(row.meta);
     expect(row.metaScore).toBe(pureMetaScore(row.card, 'CM'));
-    expect(Number.isFinite(row.score)).toBe(true);
+    expect(row.score).toBe(row.metaScore);
   }
 });
 
@@ -98,7 +106,7 @@ test('picker admits acquisition cards and ignores SBC cost without changing solv
     card(22, { card_type: 'SPECIAL_SBC', price: null }),
     card(23, { card_type: 'SPECIAL_OBJ', price: null }),
     card(24, { card_type: 'SPECIAL_TOKEN', price: 0, token_cost: 5 })];
-  for (const sort of ['all_meta', 'meta_synergy', 'instant_chem']) {
+  for (const sort of ['all_meta', 'best_chem']) {
     const rows = await run(cards, { sort, slotMaxPrice: 10000,
       currentSquad: { LB: { card: card(1, { position: 'LB' }), isLocked: false } } });
     expect(rows.map(row => row.card.id).sort()).toEqual([20, 21, 22, 23, 24]);
@@ -106,11 +114,11 @@ test('picker admits acquisition cards and ignores SBC cost without changing solv
   }
   expect(passesNewCandidateFilter(cards[0], 'CM', 10000)).toBe(false);
 });
-test('target slot is excluded and the placed manager contributes to instant chemistry', async () => {
+test('target slot is excluded and the placed manager contributes to squad chemistry', async () => {
   const currentSquad = { CM: locked(card(1)), LB: { card: card(2, { position: 'LB' }), isLocked: false } };
   const noManager = await run([card(3)], { currentSquad, sort: 'all_meta' });
   const withManager = await run([card(3)], { currentSquad, sort: 'all_meta', manager: { leagueId: 'L1', nationId: 'ES' } });
   expect(noManager[0].lockedCount).toBe(1);
   expect(withManager[0].afterChem).toBeGreaterThan(noManager[0].afterChem);
-  expect(await run([card(3)], { sort: 'meta_synergy', currentSquad: { CM: locked(card(1)) } })).toEqual([]);
+  expect(await run([card(3)], { sort: 'best_chem', currentSquad: { CM: locked(card(1)) } })).toEqual([]);
 });

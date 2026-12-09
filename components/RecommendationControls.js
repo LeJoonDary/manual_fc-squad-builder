@@ -11,8 +11,7 @@ export function createRecommendationControls({ mode = 'empty', lockedCount = 1, 
     ['all_meta', recommendationText('🌍 전체 메타', '🌍 All Meta')],
   ] : [
     ['all_meta', recommendationText('🌍 전체 메타', '🌍 All Meta')],
-    ['meta_synergy', recommendationText('⚡ 성능+시너지', '⚡ Meta + Synergy')],
-    ['chem_boost', recommendationText('🔗 즉시 케미 상승', '🔗 Instant Chem Boost')],
+    ['chem_boost', recommendationText('🔗 케미 우선', '🔗 Best Chem')],
   ];
   let disposed = false;
   const dispose = () => { disposed = true; };
@@ -115,7 +114,12 @@ export function replacementChemBadge(delta) {
   return `${delta > 0 ? '+' : ''}${delta} ${recommendationText('케미', 'Chem')} ${delta > 0 ? '🔥' : '⚠️'}`;
 }
 
-export function emptySlotRecommendationBadge(row, lockedCount) {
+export function emptySlotRecommendationBadge(row, lockedCount, sort) {
+  if (sort === 'chem_boost') {
+    const delta = Number(row.chemDelta) || 0;
+    return { text: `${delta > 0 ? '+' : ''}${delta} ${recommendationText('케미', 'Chem')}${delta > 0 ? ' 🔥' : delta < 0 ? ' ⚠️' : ''}`,
+      tone: delta < 0 ? 'is-negative' : '' };
+  }
   if (!lockedCount) return { text: row.leagueLabel || '', tone: 'is-neutral' };
   if (row.chemDelta > 0) return { text: `+${row.chemDelta} ${recommendationText('케미', 'Chem')} 🔥`, tone: '' };
   if (row.linkName) return { text: `${row.linkName} 🔗`, tone: '' };

@@ -26,7 +26,7 @@ test('both recommendation modes exclude other-slot versions but admit target upg
   const currentSquad = { CM: { card: card(1, 42) }, LCM: { card: card(2, 99) } };
   for (const mode of ['empty', 'replace']) {
     const rows = await getRecommendedPlayersForSlot(null, { formation: '4-3-3', slotPosition: 'CM', totalBudget: 0,
-      currentSquad, mode, sort: 'meta_synergy' }, [card(3, 42), card(4, 99)]);
+      currentSquad, mode, sort: 'best_chem' }, [card(3, 42), card(4, 99)]);
     expect(rows.map(row => row.card.id)).toEqual([3]);
   }
   await expect(generateOptimalSquad('4-3-3', [], 0, 0, false, { currentSquad: {

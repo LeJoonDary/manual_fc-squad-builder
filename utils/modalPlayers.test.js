@@ -24,7 +24,7 @@ test('affiliation IDs and max price combine with names, positions, pagination an
   expect(requests).toHaveLength(3);
 });
 
-test.each(['all_meta', 'meta_synergy', 'instant_chem'])('%s applies affiliation before recommendation LIMIT', async sort => {
+test.each(['all_meta', 'best_chem'])('%s applies affiliation before recommendation LIMIT', async sort => {
   const requests = [];
   const db = createClient('https://example.supabase.co', 'test', { auth: { persistSession: false }, global: { fetch: async url => {
     requests.push(new URL(url)); return new Response('[]');

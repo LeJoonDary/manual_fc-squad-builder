@@ -10,9 +10,13 @@ test('empty pitch defaults to global meta and ranks actual performance above OVR
   expect(rows.map(row=>row.card.id)).toEqual([3,2]);
   expect(rows[0].metaScore).toBe(pureMetaScore(candidates[1],'CM'));
 });
-test('one locked player restricts synergy but all-meta includes unrelated leagues',async()=>{
+test('Best Chem includes unrelated candidates and orders by team chemistry before meta',async()=>{
   const candidates=[card(2),card(3,{leagueId:'L2',nationId:'B',clubId:'C2'}),card(4,{leagueId:'L3',nationId:'C',clubId:'C3'})];
-  expect((await recommend(null,opts({currentSquad:locked,sort:'meta_synergy'}),candidates)).map(row=>row.card.id)).toEqual([2]);
+  const bestChem=await recommend(null,opts({currentSquad:locked,sort:'best_chem'}),candidates);
+  expect(bestChem).toHaveLength(3);
+  expect(bestChem.every(row=>Number.isFinite(row.chemDelta) && Number.isFinite(row.metaScore))).toBe(true);
+  expect(bestChem.map(row=>row.card.id)).toEqual([...bestChem].sort((a,b)=>b.chemDelta-a.chemDelta
+    || b.metaScore-a.metaScore || b.card.overall-a.card.overall).map(row=>row.card.id));
   expect(await recommend(null,opts({currentSquad:locked}),candidates)).toHaveLength(3);
 });
 test('price cap allows low OVR, blocks expensive and invalid cards, returns finite scores',async()=>{

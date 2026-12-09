@@ -1762,7 +1762,7 @@ function recommendationOptions() {
   return { ...excludedCardVersionsStore.getState(), ...getRoleOptions(), currentSquad: squad,
     affiliation: modalAffiliation.getValue(), manager: managerState, includeAcquisitionCards: specialCardsPreference.value,
     formation: currentFormation, slotPosition: activeSlot.dataset.position,
-    totalBudget: targetBudget, slotMaxPrice, sort: recommendationSort === 'chem_boost' ? 'instant_chem' : recommendationSort, excludeZeroPriceCards: true };
+    totalBudget: targetBudget, slotMaxPrice, sort: recommendationSort === 'chem_boost' ? 'best_chem' : recommendationSort, excludeZeroPriceCards: true };
 }
 function modalPriceCap() {
   return recommendationEnabled() ? getEmptySlotPriceCap(recommendationOptions()) : slotMaxPrice;
@@ -1823,18 +1823,6 @@ async function loadSlotRecommendations() {
   modalDescription.textContent = recommendationText('현재 스쿼드 기준 추천', 'Recommendations for your current squad');
   try {
     let rows = await getRecommendedPlayersForEmptySlot(supabase, recommendationOptions(), undefined, modalAbort.signal);
-    // A previously selected chemistry-only tab can become incompatible with
-    // newer data. Recover once with the broad default before showing an empty
-    // result, and persist that fallback so the next visit starts healthy.
-    if (!rows.length && recommendationSort !== 'all_meta') {
-      rows = await getRecommendedPlayersForEmptySlot(supabase,
-        { ...recommendationOptions(), sort: 'all_meta' }, undefined, modalAbort.signal);
-      if (rows.length) {
-        recommendationSort = 'all_meta';
-        emptySlotTabs.select('all_meta', lockedSquadCount());
-        renderRecommendationControls();
-      }
-    }
     if (requestId !== modalRequest || modal.hidden) return;
     recommendationRows = new Map(rows.map(row => [String(row.card.id), row]));
     renderPlayerList(rows.map(row => {
@@ -2201,7 +2189,7 @@ function renderFilteredPlayerList() {
     const duplicate = hasDuplicatePitchPlayer(squad, activeSlot?.dataset.position, card);
     const recommendation = recommendationRows.get(String(card.id));
     if (recommendation && duplicate) return;
-    const badge = recommendation ? emptySlotRecommendationBadge(recommendation, lockedSquadCount()) : null;
+      const badge = recommendation ? emptySlotRecommendationBadge(recommendation, lockedSquadCount(), recommendationSort) : null;
     const article = buildPlayerCard(card, {
       actionLabel: recommendation ? recommendationText('선수 선택', 'Select Player') : 'Select Player',
       disabled: duplicate, disabledLabel: recommendationText('배치됨', 'In Squad'),

@@ -8,7 +8,7 @@ const SAVED_SLOTS_KEY = 'metaxi_saved_slots';
 const SELECT_TAB_KEY = 'metaxi_preferred_select_tab_v1';
 const SPECIAL_CARDS_KEY = 'metaxi_include_special_cards_v1';
 const SAVED_EVOS_KEY = 'metaxi_saved_evos_v1';
-const SELECT_TABS = new Set(['all_meta', 'meta_synergy', 'chem_boost']);
+const SELECT_TABS = new Set(['all_meta', 'chem_boost']);
 const POSITIONS = new Set(['ST', 'CF', 'LW', 'RW', 'CAM', 'LM', 'RM', 'CM', 'CDM', 'LB', 'LWB', 'RB', 'RWB', 'CB', 'GK']);
 const STAT_KEYS = ['pac', 'acceleration', 'sprint_speed', 'sho', 'positioning', 'finishing', 'shot_power', 'long_shots', 'volleys', 'penalties', 'pas', 'vision', 'crossing', 'fk_accuracy', 'short_passing', 'long_passing', 'curve', 'dri', 'agility', 'balance', 'reactions', 'ball_control', 'dribbling', 'composure', 'def', 'interceptions', 'heading_accuracy', 'def_awareness', 'standing_tackle', 'sliding_tackle', 'phy', 'jumping', 'stamina', 'strength', 'aggression', 'gk_diving', 'gk_handling', 'gk_kicking', 'gk_positioning', 'gk_reflexes'];
 

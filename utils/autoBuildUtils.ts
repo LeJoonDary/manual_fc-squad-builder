@@ -2366,7 +2366,7 @@ export interface EmptySlotRecommendationOptions extends AutoBuildOptions {
   slotPosition: string;
   totalBudget: number;
   slotMaxPrice?: number | null;
-  sort?: 'meta_synergy' | 'instant_chem' | 'maintain_chem' | 'all_meta';
+  sort?: 'best_chem' | 'maintain_chem' | 'all_meta';
   mode?: 'empty' | 'replace';
   includeAcquisitionCards?: boolean;
   manager?: { leagueId?: string; nationId?: string } | null;
@@ -2452,7 +2452,7 @@ function sanitizeEmptySlotOptions(input: EmptySlotRecommendationOptions): EmptyS
   const rawRange = source.squadOvrRange;
   if (rawRange && squadOvrRange.min === 45 && squadOvrRange.max === 99
     && (Number(rawRange.min) !== 45 || Number(rawRange.max) !== 99)) squadOvrRange = { min: 45, max: 99 };
-  const sort = ['all_meta', 'meta_synergy', 'instant_chem', 'maintain_chem'].includes(source.sort) ? source.sort : undefined;
+  const sort = ['all_meta', 'best_chem', 'maintain_chem'].includes(source.sort) ? source.sort : undefined;
   const budget = numeric(source.totalBudget, 0, 1e12) ?? 0;
   const maxPrice = source.slotMaxPrice == null ? undefined : numeric(source.slotMaxPrice, 0, 1e12) ?? undefined;
   return {
@@ -2505,7 +2505,7 @@ export async function getRecommendedPlayersForSlot(
   if (targetIndex < 0) throw new Error('Unsupported slot');
   const target = entries[targetIndex];
   const lockedCount = entries.filter((entry, index) => index !== targetIndex && entry?.card).length;
-  const sort = options.sort ?? (replacing ? 'maintain_chem' : lockedCount ? 'meta_synergy' : 'all_meta');
+  const sort = options.sort ?? (replacing ? 'maintain_chem' : lockedCount ? 'best_chem' : 'all_meta');
   if (replacing ? !target?.card : (!lockedCount && sort !== 'all_meta')) return [];
   const considerManager = replacing && (options.considerManager ?? true);
   const fullSquad = entries.flatMap((entry, index) => {
@@ -2556,7 +2556,6 @@ export async function getRecommendedPlayersForSlot(
     ? calculateSquadChemistry(players, considerManager, true)
     : { ...calculateChemistry(players.map(player => ({ position: player.slotPosition, player })), options.manager ?? null), manager: null };
   const baseline = chemistryFor(replacing ? fullSquad : current).totalChemistry;
-  const deficits = getChemistryDeficits(current);
   const results = [];
   for (const card of candidates) {
     const acquisition = isAcquisitionCard(card);
@@ -2580,14 +2579,8 @@ export async function getRecommendedPlayersForSlot(
     const keys = linkKeys(candidate);
     const shares = (kind: LinkKind) => keys[kind] !== null && counts[kind].has(keys[kind]!);
     const chemistry = chemistryFor(trial);
-    const allowed = isCardIcon(candidate) || shares('league') || shares('club')
-      || (isCardHero(candidate) ? shares('nation')
-        : shares('nation') && (leagues.size < dynamicMax || chemistry.playerChemMap[candidate.id] >= 2));
-    if (!affiliationActive && sort !== 'all_meta' && !allowed) continue;
     const chemDelta = chemistry.totalChemistry - baseline;
     if (replacing && sort === 'maintain_chem' && chemDelta < 0) continue;
-    const hitsDeficit = LINK_KINDS.some(kind => keys[kind] !== null && deficits[kind].has(keys[kind]!));
-    if (!affiliationActive && sort === 'instant_chem' && chemDelta <= 0 && !hitsDeficit) continue;
     const calculatedMeta = pureMetaScore(candidate, options.slotPosition);
     const meta = Number.isFinite(calculatedMeta) ? calculatedMeta : 0;
     const link = LINK_KINDS.find(shares);
@@ -2599,12 +2592,13 @@ export async function getRecommendedPlayersForSlot(
       : relation(card.leagues).name ?? card.league ?? keys.league ?? '';
     const newLeagueWarning = lockedCount > 0 && !isCardIcon(candidate) && !isCardHero(candidate)
       && !link && keys.league !== null && !leagues.has(keys.league) && leagues.size >= dynamicMax;
-    results.push({ card, lockedCount, leagueLabel, newLeagueWarning, beforeChem: baseline, afterChem: chemistry.totalChemistry, bestManager: chemistry.manager, chemDelta, hitsDeficit, linkName, meta, metaScore: meta,
-      score: meta + anchorSynergyScore(candidate, current) + (chemDelta > 0 ? chemDelta * 2 : replacing ? chemDelta * 1.5 : 0) });
+    results.push({ card, lockedCount, leagueLabel, newLeagueWarning, beforeChem: baseline, afterChem: chemistry.totalChemistry, bestManager: chemistry.manager, chemDelta, linkName, meta, metaScore: meta,
+      score: meta });
   }
   return results.sort((a, b) => (sort === 'all_meta' ? b.meta - a.meta
     : sort === 'maintain_chem' && replacing ? b.meta - a.meta || b.chemDelta - a.chemDelta
-    : sort === 'instant_chem'
-    ? b.chemDelta - a.chemDelta || Number(b.hitsDeficit) - Number(a.hitsDeficit) || b.meta - a.meta
-    : b.score - a.score) || (affiliationActive ? Number(b.card.overall) - Number(a.card.overall) : 0) || Number(a.card.price) - Number(b.card.price) || String(a.card.id).localeCompare(String(b.card.id))).slice(0, affiliationActive ? undefined : 40);
+    : sort === 'best_chem' ? b.chemDelta - a.chemDelta || b.meta - a.meta || Number(b.card.overall) - Number(a.card.overall)
+    : b.meta - a.meta || Number(b.card.overall) - Number(a.card.overall))
+    || (sort === 'all_meta' || sort === 'best_chem' ? 0 : affiliationActive ? Number(b.card.overall) - Number(a.card.overall) : 0)
+    || Number(a.card.price) - Number(b.card.price) || String(a.card.id).localeCompare(String(b.card.id))).slice(0, affiliationActive ? undefined : 40);
 }

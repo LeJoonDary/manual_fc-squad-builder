@@ -138,36 +138,46 @@ test('replacement shares controls, passes mode and locks the selected upgrade', 
 
 test('Player Select retains the preferred tab and fetches once per opening', async () => {
   setLanguage('en',false);
+  if (!document.querySelector('.slot.occupied')) {
+    const seedSlot = document.querySelector('.slot:not(.occupied)');
+    const seed = raw(790, seedSlot.dataset.position);
+    mocks.recommend.mockResolvedValue([{ card:seed,metaScore:80,chemDelta:0 }]);
+    mocks.detail.mockResolvedValue(seed);
+    seedSlot.click();
+    await vi.waitFor(()=>expect(document.querySelector('#player-list .browser-player-card')).not.toBeNull());
+    document.querySelector('#player-list .browser-player-card').click();
+    await vi.waitFor(()=>expect(seedSlot.classList.contains('occupied')).toBe(true));
+  }
   mocks.recommend.mockResolvedValue([]);
   const openSlot = document.querySelector('.slot:not(.occupied)');
   const tabs = () => [...document.querySelectorAll('#player-modal .recommendation-tabs button')];
   const close = () => document.querySelector('#player-modal [data-close-modal]').click();
   mocks.recommend.mockClear(); openSlot.click();
   expect(mocks.recommend).toHaveBeenCalledTimes(1);
-  expect(tabs().map(button=>button.textContent)).toEqual(['🌍 All Meta','⚡ Meta + Synergy','🔗 Instant Chem Boost','Custom Cards (0/10)']);
+  expect(tabs().map(button=>button.textContent)).toEqual(['🌍 All Meta','🔗 Best Chem','Custom Cards (0/10)']);
   expect(mocks.recommend.mock.calls.at(-1)[1].sort).toBe('all_meta');
   tabs()[0].click(); expect(mocks.recommend).toHaveBeenCalledTimes(1);
-  tabs()[1].click(); expect(mocks.recommend.mock.calls.at(-1)[1].sort).toBe('meta_synergy');
+  tabs()[1].click(); expect(mocks.recommend.mock.calls.at(-1)[1].sort).toBe('best_chem');
   close(); mocks.recommend.mockClear();
   document.querySelectorAll('.slot:not(.occupied)')[1].click();
   expect(mocks.recommend).toHaveBeenCalledTimes(1);
   expect(tabs()[1].getAttribute('aria-pressed')).toBe('true');
-  expect(mocks.recommend.mock.calls[0][1].sort).toBe('meta_synergy');
+  expect(mocks.recommend.mock.calls[0][1].sort).toBe('best_chem');
   expect(document.activeElement).not.toBe(document.querySelector('#modal-player-search-input'));
-  tabs()[2].click(); expect(mocks.recommend.mock.calls.at(-1)[1].sort).toBe('instant_chem');
+  tabs()[2].click();
   close(); mocks.recommend.mockClear(); openSlot.click();
   expect(mocks.recommend).toHaveBeenCalledTimes(1);
-  expect(tabs()[2].getAttribute('aria-pressed')).toBe('true');
-  expect(mocks.recommend.mock.calls[0][1].sort).toBe('instant_chem');
-  tabs()[3].click();
+  expect(tabs()[1].getAttribute('aria-pressed')).toBe('true');
+  expect(mocks.recommend.mock.calls[0][1].sort).toBe('best_chem');
+  tabs()[2].click();
   expect(localStorage.getItem('metaxi_preferred_select_tab_v1')).toBe('chem_boost');
   close();
   document.querySelectorAll('.slot.is-locked .lock-player').forEach(button=>button.click());
   document.querySelector('.slot.occupied .lock-player').click();
   mocks.recommend.mockClear(); openSlot.click();
   expect(mocks.recommend).toHaveBeenCalledTimes(1);
-  expect(mocks.recommend.mock.calls[0][1].sort).toBe('instant_chem');
-  expect(tabs()[2].getAttribute('aria-pressed')).toBe('true'); close();
+  expect(mocks.recommend.mock.calls[0][1].sort).toBe('best_chem');
+  expect(tabs()[1].getAttribute('aria-pressed')).toBe('true'); close();
 });
 
 test.each([
