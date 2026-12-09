@@ -178,7 +178,7 @@ function ExclusionDialog({ supabase, onClose }) {
         </div></div>
         <button className="modal-close" type="button" aria-label={ui('Close Excluded Cards')} onClick={onClose}>×</button>
       </header>
-      <p>{t.modals.excludedDesc}</p>
+      <p className="exclusion-manager-description">{t.modals.excludedDesc}</p>
       <p className="exclusion-manager-help">{ui('Only the selected card versions will be excluded. Other versions of the player remain available in the pool.')}</p>
       <div className="exclusion-manager-tabs" role="tablist" aria-label={ui('Excluded Cards tabs')}>
         {[['search', 'Search & Exclude'], ['excluded', ui('Active Exclusions ({count})', { count: totalCount })]].map(([key, label]) =>
@@ -198,7 +198,7 @@ function ExclusionDialog({ supabase, onClose }) {
           placeholder={ui('Enter player name...')} value={keyword} onChange={event => {
             setKeyword(event.target.value); setPage(0); setRows([]); setHasMore(false);
           }} />
-        <div className="exclusion-card-list" aria-busy={searchLoading}>
+        <div className={`exclusion-card-list exclusion-search-results${rows.length ? ' is-scrollable' : ''}`} aria-busy={searchLoading}>
           {keyword.trim().length < 2 && <p>{ui('Enter at least 2 characters to search for cards to exclude.')}</p>}
           {rows.map(card => {
             const id = String(card.id), banned = ids.includes(id);

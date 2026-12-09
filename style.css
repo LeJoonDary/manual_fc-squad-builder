@@ -898,6 +898,7 @@ h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.4rem); }
 .excluded-card-versions-toggle { width: 100%; text-align: left; }
 .exclusion-manager-modal { z-index: 1100; }
 .exclusion-manager-panel { width: min(100%, 760px); max-height: 90dvh; }
+.exclusion-manager-description { margin: 0; padding: 0 24px 8px; color: #cbd5e1; font-size: .875rem; line-height: 1.375; }
 .exclusion-manager-help { margin: 0; padding: 0 24px 16px; color: #b9c7da; font-size: .8rem; line-height: 1.5; }
 .exclusion-manager-tabs { display: flex; gap: 8px; padding: 0 24px 16px; border-bottom: 1px solid #2d405c; }
 .exclusion-manager-panel button:not(.modal-close) { border: 1px solid #526581; border-radius: 9px; padding: 10px 12px; background: #17263d; color: #f7fbff; font: inherit; font-size: .8rem; cursor: pointer; }
@@ -921,6 +922,8 @@ h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.4rem); }
 .exclusion-toast { position: fixed; z-index: 10000; bottom: 24px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 48px); box-sizing: border-box; padding: 14px 20px; border: 1px solid #63e6be; border-radius: 12px; background: #17263d; color: #f7fbff; box-shadow: 0 8px 32px #0006; pointer-events: none; }
 .exclusion-card-search { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #526581; border-radius: 10px; background: #0b172c; color: #fff; font: inherit; }
 .exclusion-card-list { max-height: 44dvh; min-height: 140px; overflow-y: auto; overscroll-behavior: contain; margin-top: 12px; }
+.exclusion-search-results { max-height: none; min-height: 0; overflow: visible; overscroll-behavior-y: auto; touch-action: pan-y; }
+.exclusion-search-results.is-scrollable { max-height: 44dvh; overflow-y: auto; overscroll-behavior-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
 .exclusion-card-list > p { color: #b9c7da; font-size: .85rem; }
 .exclusion-card-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #2d405c; }
 .exclusion-card-art { position: relative; flex: 0 0 58px; height: 74px; overflow: hidden; border-radius: 8px; background: #243851 center / cover no-repeat; }
@@ -950,6 +953,7 @@ h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.4rem); }
   .exclusion-manager-tabs { padding: 0 14px 12px; gap: 6px; }
   .exclusion-manager-panel [role="tabpanel"] { padding: 12px 14px 0; }
   .exclusion-manager-help { padding-right: 14px; padding-left: 14px; }
+  .exclusion-manager-description { padding-right: 14px; padding-left: 14px; }
   .exclusion-card-row { gap: 8px; }
   .exclusion-card-art { flex-basis: 44px; height: 60px; }
   .exclusion-manager-panel button:not(.modal-close) { padding: 9px 8px; font-size: .73rem; }
@@ -962,7 +966,7 @@ h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.4rem); }
 .exclusion-ovr-rule strong { font-size: .85rem; }
 .exclusion-ovr-rule button { flex-shrink: 0; }
 
-#exclusion-panel-search > .exclusion-card-list { min-height: 0; margin: 6px 0 12px; }
+#exclusion-panel-search > .exclusion-card-list { margin: 6px 0 12px; }
 #exclusion-panel-search > .exclusion-card-list > p { margin: 6px 0; line-height: 1.5; }
 .exclusion-ovr > p { margin: 8px 0 0; font-size: .8rem; line-height: 1.5; }
 
