@@ -8,7 +8,7 @@ export function createRecommendationControls({ mode = 'empty', lockedCount = 1, 
   const tabs = document.createElement('div'); tabs.className = 'recommendation-tabs';
   const labels = mode === 'replace' ? [
     ['maintain_chem', recommendationText('✅ 케미 유지/상승', '✅ Maintain / Boost Chem')],
-    ['meta_synergy', recommendationText('⚡ 전체 성능+시너지', '⚡ All Meta + Synergy')],
+    ['all_meta', recommendationText('🌍 전체 메타', '🌍 All Meta')],
   ] : [
     ['all_meta', recommendationText('🌍 전체 메타', '🌍 All Meta')],
     ['meta_synergy', recommendationText('⚡ 성능+시너지', '⚡ Meta + Synergy')],

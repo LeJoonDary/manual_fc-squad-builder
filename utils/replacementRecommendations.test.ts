@@ -31,14 +31,25 @@ test('same player different version is eligible, exact card and other-slot playe
   const result=await run([old,keeper(100,{player_id:old.player_id}),keeper(101,{player_id:1})]);
   expect(result.map(r=>r.card.id)).toEqual([100]);
 });
-test('linked chemistry loss is only offered by all-meta tab, with finite scores',async()=>{
+test('all-meta tab allows chemistry loss and keeps finite scores',async()=>{
   const candidate=card(100,'GK',{overall:95});
   expect(await run([candidate])).toEqual([]);
-  const result=await run([candidate],{sort:'meta_synergy'});
+  const result=await run([candidate],{sort:'all_meta'});
   expect(result).toHaveLength(1);
   expect(result[0].chemDelta).toBeLessThan(0);
   expect(Number.isFinite(result[0].metaScore)).toBe(true);
   expect(Number.isFinite(result[0].score)).toBe(true);
+});
+test('maintain-chem uses the full squad regardless of lock state and includes every nonnegative delta',async()=>{
+  const candidates=[keeper(100,{overall:88}),keeper(101,{overall:95}),keeper(102,{overall:99,nationId:'C',leagueId:'C',clubId:'C'})];
+  const openTeam=squad();
+  const lockedTeam=squad();
+  Object.values(lockedTeam).forEach((entry:any)=>{entry.isLocked=true;});
+  const open=await run(candidates,{currentSquad:openTeam,sort:'maintain_chem'});
+  const locked=await run(candidates,{currentSquad:lockedTeam,sort:'maintain_chem'});
+  expect(locked.map(row=>[row.card.id,row.chemDelta])).toEqual(open.map(row=>[row.card.id,row.chemDelta]));
+  expect(open.length).toBeGreaterThan(0);
+  expect(open.every(row=>row.chemDelta>=0)).toBe(true);
 });
 test('replacement price filtering occurs in DB before LIMIT',async()=>{
   const calls:any[]=[];const query:any={};

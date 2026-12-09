@@ -19,7 +19,14 @@ test('global meta badges distinguish neutral, linked and new league states in bo
   expect(emptySlotRecommendationBadge({chemDelta:2},1).text).toBe('+2 케미 🔥');
 });
 test('replacement retains exactly two enabled tabs regardless of lock count',()=>{
+  setLanguage('en',false);
   const control=createRecommendationControls({mode:'replace',lockedCount:0,sort:'maintain_chem',onPrice:()=>{},onSort:()=>{}});
   const tabs=[...control.element.querySelectorAll('.recommendation-tabs button')];
   expect(tabs).toHaveLength(2);expect(tabs.every(button=>!button.disabled)).toBe(true);
+  expect(tabs.map(button=>button.textContent)).toEqual(['✅ Maintain / Boost Chem','🌍 All Meta']);
+  setLanguage('ko',false);
+  const korean=createRecommendationControls({mode:'replace',lockedCount:0,sort:'maintain_chem',onPrice:()=>{},onSort:()=>{}});
+  expect([...korean.element.querySelectorAll('.recommendation-tabs button')].map(button=>button.textContent))
+    .toEqual(['✅ 케미 유지/상승','🌍 전체 메타']);
+  setLanguage('en',false);
 });

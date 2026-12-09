@@ -254,15 +254,6 @@ const alternativeModal = createAlternativePlayerModal({
   async load(position, signal, currentCard, controls) {
     replacementSnapshot = getSquadSnapshot();
     let rows = await getRecommendedPlayersForSlot(supabase, replacementOptions(position, controls), undefined, signal);
-    if (!rows.length && controls.sort !== 'all_meta') {
-      rows = await getRecommendedPlayersForSlot(supabase,
-        replacementOptions(position, { ...controls, sort: 'all_meta' }), undefined, signal);
-      if (rows.length) {
-        return { effectiveSort: 'all_meta', suggestions: rows.map(row => ({ ...row, card: {
-          ...normalizeBrowserPlayerCard(row.card), meta_score: row.metaScore, score_position: position,
-        } })) };
-      }
-    }
     return rows.map(row => ({ ...row, card: { ...normalizeBrowserPlayerCard(row.card),
       meta_score: row.metaScore, score_position: position } }));
   },
