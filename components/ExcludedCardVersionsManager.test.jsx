@@ -248,7 +248,7 @@ test('OVR actions set candidate bounds immediately without fetching or storing t
   expect(excludedCardVersionsStore.getState().excludedCardVersionIds).toEqual(['1']);
   expect(fetchExclusionCardIdsByOvr).not.toHaveBeenCalled();
   expect($('#exclusion-card-search').compareDocumentPosition($('.exclusion-ovr')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  await click([...document.querySelectorAll('button')].find(button => button.textContent === 'Reset OVR Range'));
+  await click([...document.querySelectorAll('button')].find(button => button.textContent === 'Reset'));
   expect(excludedCardVersionsStore.getState().squadOvrRange).toEqual({ min: 45, max: 99 });
 });
 
@@ -265,7 +265,7 @@ test('middle, single-value and full target ranges are supported', async () => {
 
  test('quick actions show explicit inclusion labels with reset alongside them', () => {
   expect([...document.querySelectorAll('.exclusion-ovr-chips button')].map(button => button.textContent)).toEqual([
-    'Max 64 (Bronze)', 'Max 74 (Silver & Below)', 'Min 75 (Gold & Above)', 'Reset OVR Range',
+    'Max 64', 'Max 74', 'Min 75', 'Reset', 'Apply to Builder',
   ]);
 });
 

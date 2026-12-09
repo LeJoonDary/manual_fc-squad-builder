@@ -76,7 +76,7 @@ function ExclusionDialog({ supabase, onClose }) {
     const previousFocus = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    input.current?.focus();
+    if (window.matchMedia?.('(pointer: fine)').matches) input.current?.focus();
     return () => {
       document.body.style.overflow = previousOverflow;
       if (previousFocus?.isConnected) previousFocus.focus();
@@ -233,15 +233,15 @@ function ExclusionDialog({ supabase, onClose }) {
               </div>)}
           </div>
           <div className="exclusion-ovr-chips">
-            {[[45, 64, 'Max 64 (Bronze)'], [45, 74, 'Max 74 (Silver & Below)'], [75, 99, 'Min 75 (Gold & Above)']].map(([min, max, label]) =>
+            {[[45, 64, 'Max 64'], [45, 74, 'Max 74'], [75, 99, 'Min 75']].map(([min, max, label]) =>
               <button key={label} type="button" aria-pressed={squadOvrRange.min === min && squadOvrRange.max === max}
                 onClick={() => applyOvrRange(min, max)}>{ui(label)}</button>)}
-            <button type="button" onClick={resetOvrRange}>{ui('Reset OVR Range')}</button>
+            <button type="button" className="exclusion-ovr-reset" onClick={resetOvrRange}>{ui('Reset')}</button>
+            <button type="button" className="exclusion-ovr-submit" disabled={!validRange} onClick={() => applyOvrRange()}>
+              {ui('Apply to Builder')}
+            </button>
           </div>
           {!validRange && <p role="alert">{ui('Enter whole numbers from 45 to 99. Min OVR must not exceed Max OVR.')}</p>}
-          <button type="button" className="exclusion-ovr-submit" disabled={!validRange} onClick={() => applyOvrRange()}>
-            {ui('Apply OVR Range to Builder')}
-          </button>
           <p>{ui('Candidate pool: OVR {min} – {max}. Applying a new range overwrites previous settings.', { min: squadOvrRange.min, max: squadOvrRange.max })}</p>
         </fieldset>
         <fieldset className="exclusion-settings-group exclusion-special-limits">

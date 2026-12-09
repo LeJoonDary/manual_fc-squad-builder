@@ -57,6 +57,8 @@ export const uiTranslations: Record<string, string> = {
   'Card exclusion removed.': '카드 제외를 해제했습니다.', 'Card excluded.': '카드를 제외했습니다.',
   'Exclusions cleared.': '제외 설정을 초기화했습니다.', 'Selected card exclusions removed.': '선택한 카드의 제외를 해제했습니다.',
   'Squad OVR Range': '스쿼드 OVR 범위', 'Min OVR': '최소 OVR', 'Max OVR': '최대 OVR',
+  'Max 64': '최대 64', 'Max 74': '최대 74', 'Min 75': '최소 75',
+  'Apply to Builder': '빌더에 적용',
   'Max 64 (Bronze)': '최대 64 (브론즈)', 'Max 74 (Silver & Below)': '최대 74 (실버 이하)', 'Min 75 (Gold & Above)': '최소 75 (골드 이상)',
   'Reset OVR Range': 'OVR 범위 초기화', 'Apply OVR Range to Builder': 'OVR 범위 적용',
   'Enter whole numbers from 45 to 99. Min OVR must not exceed Max OVR.': '45~99 사이의 정수를 입력하세요. 최소 OVR은 최대 OVR을 초과할 수 없습니다.',

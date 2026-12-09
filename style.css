@@ -913,9 +913,11 @@ h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.4rem); }
 .exclusion-ovr-fields label { display: block; margin-bottom: 6px; font-size: .8rem; }
 .exclusion-ovr input[type="number"] { box-sizing: border-box; width: 100%; padding: 8px; border: 1px solid #526581; border-radius: 8px; background: #17263d; color: #f7fbff; font: inherit; }
 .exclusion-ovr input[type="range"] { width: 100%; margin: 12px 0; accent-color: #63e6be; }
-.exclusion-ovr-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.exclusion-ovr-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.exclusion-ovr-chips button { min-width: 0; min-height: 44px; padding-right: 4px; padding-left: 4px; white-space: nowrap; }
+.exclusion-ovr-chips .exclusion-ovr-reset { grid-column: span 1; border-color: #526581; background: transparent; color: #c5cfdd; }
+.exclusion-ovr-chips .exclusion-ovr-submit { grid-column: span 2; width: 100%; border-color: #248f79; background: #145f52; color: #d8fff4; }
 .exclusion-ovr-chips button[aria-pressed="true"] { border-color: #63e6be; background: #214b46; }
-.exclusion-ovr-submit { width: 100%; }
 .exclusion-toast { position: fixed; z-index: 10000; bottom: 24px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 48px); box-sizing: border-box; padding: 14px 20px; border: 1px solid #63e6be; border-radius: 12px; background: #17263d; color: #f7fbff; box-shadow: 0 8px 32px #0006; pointer-events: none; }
 .exclusion-card-search { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #526581; border-radius: 10px; background: #0b172c; color: #fff; font: inherit; }
 .exclusion-card-list { max-height: 44dvh; min-height: 140px; overflow-y: auto; overscroll-behavior: contain; margin-top: 12px; }
