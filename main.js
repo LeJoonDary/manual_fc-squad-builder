@@ -2375,16 +2375,6 @@ function placeCard(slot, card, shouldUpdate = true, state = {}, movingFrom = nul
   ownedButton.type = 'button';
   ownedButton.addEventListener('click', event => { event.stopPropagation(); handleTogglePlayerOwned(event, slot); });
 
-  const detailButton = document.createElement('button');
-  detailButton.className = 'detail-player';
-  detailButton.type = 'button';
-  setCardAction(detailButton, 'details');
-  detailButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>';
-  detailButton.addEventListener('click', (event) => {
-    event.stopPropagation();
-    const selectedCard = squad[slot.dataset.position]?.card;
-    if (selectedCard) openPitchDetail(slot);
-  });
   const alternativeButton = document.createElement('button');
   alternativeButton.type = 'button';
   alternativeButton.className = 'alternative-player';
@@ -2394,7 +2384,7 @@ function placeCard(slot, card, shouldUpdate = true, state = {}, movingFrom = nul
     event.stopPropagation();
     openSwapModal(slot.dataset.position, squad[slot.dataset.position]?.card);
   });
-  cardActions.append(lockButton, ownedButton, createPitchExcludeButton(card), detailButton, alternativeButton);
+  cardActions.append(lockButton, ownedButton, createPitchExcludeButton(card), alternativeButton);
   cardActions.querySelectorAll('button').forEach(button => {
     button.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); });
     button.addEventListener('pointerdown', event => { event.stopPropagation(); });
@@ -3190,7 +3180,7 @@ exploreMount.addEventListener('keydown', event => {
 pitchFrame.addEventListener('click', event => {
   const detailSlot = event.target.closest('[data-pitch-slot="true"]');
   if (detailSlot && squad[detailSlot.dataset.position]?.card
-    && (!event.target.closest('.slot-card-actions') || event.target.closest('.detail-player'))) return;
+    && !event.target.closest('.slot-card-actions')) return;
   if (window.innerWidth >= 768
     && (activeSquadPanel === 'explore' || squadWorkspace.classList.contains('explore-drawer-open'))) {
     if (!suppressSlotClick && !exploreDragCard && event.target.closest('[data-pitch-slot="true"]')) {
