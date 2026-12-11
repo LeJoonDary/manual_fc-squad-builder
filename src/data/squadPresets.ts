@@ -8,5 +8,5 @@ export interface SquadPreset {
 export const squadPresets: SquadPreset[] = [
   { id: '1', labelKo: '🔥파블로비치 4-3-1-2⚡', labelEn: '🔥Pavlovic 4-3-1-2⚡', tag: '200K', shareCode: 'djF8NC0zLTEtMnwyMDE1MywyMDgyMiw2NiwyMDcwNywyMDg0NS4xLDE5OTUwLDM3NywyMDM4NCwyMDI5Nyw1NDAsNDguMXw0LDJ8MzAwMDAw', autoBuildOnLoad: false },
   { id: '2', labelKo: '🔥말렌 4-3-1-2⚡', labelEn: '🔥Malen 4-3-1-2⚡', tag: '300K', shareCode: 'djF8NC0zLTEtMnwyMDcwNCwyMDg0OC4xLDIwODE5LjEsMjAzNzQsMjA0OTEsMjAyMzgsNjk1LDg2LDIwODI1LDU0MCw0OC4xfDMsMjB8MzAwMDAw', autoBuildOnLoad: false },
-  { id: '3', labelKo: '🔥알라바 4-3-1-2⚡', labelEn: '🔥Alaba 4-3-1-2⚡', tag: '300k', shareCode: 'djF8NC0zLTEtMnwyMDYxNS4xLDIwNTY0LDE5OTAyLDEzLDIwMTgwLDIwMzc0LDU4LDIwNzMyLjEsMjUsMzQsNTB8bGVhZ3VlJTNBbmFtZSUzQU5vdCUyMFNldCwyMXwzMDAwMDA', autoBuildOnLoad: false }, 
+  { id: '3', labelKo: '🔥비르츠 4-3-1-2⚡', labelEn: '🔥Wirtz 4-3-1-2⚡', tag: '300k', shareCode: 'djF8NC0zLTEtMnwyMDE0NywyMDgyMiwyMDg1MC4xLDIwNDkxLDgsMjA0MTQsNjUsMjE0LDE5ODk1LjEsMjkwLDQ4LjF8NiwyMHwzMDAwMDA', autoBuildOnLoad: false }, 
 ];
