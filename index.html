@@ -534,20 +534,6 @@
         if (window.__metaxiBackGuardInit) return;
         window.__metaxiBackGuardInit = true;
 
-        var isLocalDebug =
-          location.hostname === 'localhost' ||
-          location.hostname === '127.0.0.1' ||
-          location.hostname.indexOf('192.168.') === 0;
-
-        function log() {
-          if (isLocalDebug && window.console) {
-            console.log.apply(
-              console,
-              ['[MetaXI BackGuard]'].concat(Array.prototype.slice.call(arguments))
-            );
-          }
-        }
-
         function shouldGuard() {
           var isStandalone =
             (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
@@ -565,7 +551,7 @@
             : 0;
         var exitReady = false;
         var exitTimer = null;
-        var syncTimer = null;
+        var syncTimers = [];
         var toastEl = null;
 
         function getExitMessage() {
@@ -581,12 +567,12 @@
             toastEl.setAttribute('role', 'status');
             toastEl.setAttribute('aria-live', 'polite');
             toastEl.style.cssText =
-              'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);' +
-              'z-index:2147483647;padding:10px 18px;border-radius:999px;' +
-              'background:rgba(15,23,42,0.95);color:#f8fafc;' +
-              'border:1px solid rgba(148,163,184,0.45);' +
-              'font-size:13px;font-weight:600;white-space:nowrap;' +
-              'box-shadow:0 8px 24px rgba(0,0,0,0.5);' +
+              'position:fixed;left:50%;bottom:36px;transform:translateX(-50%);' +
+              'z-index:2147483647;padding:11px 20px;border-radius:999px;' +
+              'background:#f8fafc;color:#0b0e14;' +
+              'border:2px solid #2dd4bf;' +
+              'font-size:14px;font-weight:700;letter-spacing:-0.01em;white-space:nowrap;' +
+              'box-shadow:0 10px 28px rgba(0,0,0,0.75);' +
               'pointer-events:none;transition:opacity 0.2s ease;opacity:0;';
             document.body.appendChild(toastEl);
           }
@@ -607,18 +593,69 @@
           hideToast();
         }
 
+        function isElementVisible(el) {
+          if (!el || el === toastEl) return false;
+          if (el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
+          var style = window.getComputedStyle(el);
+          if (
+            style.display === 'none' ||
+            style.visibility === 'hidden' ||
+            parseFloat(style.opacity || '1') <= 0
+          ) {
+            return false;
+          }
+          var rect = el.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        }
+
         function getOpenDialogs() {
-          return Array.prototype.slice
-            .call(document.querySelectorAll('[role="dialog"], .modal'))
-            .filter(function (el) {
-              if (el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
-              var style = window.getComputedStyle(el);
-              if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
-                return false;
-              }
-              var rect = el.getBoundingClientRect();
-              return rect.width > 0 && rect.height > 0;
+          var candidates = Array.prototype.slice.call(
+            document.querySelectorAll('dialog[open], [role="dialog"], [aria-modal="true"], .modal')
+          );
+
+          // 1인 교체 모달 등 커스텀 클래스/구조를 가진 고정형 오버레이 모달까지 폭넓게 감지
+          var extraOverlays = Array.prototype.slice.call(
+            document.querySelectorAll(
+              '[class*="modal" i], [class*="dialog" i], [class*="overlay" i], [class*="backdrop" i]'
+            )
+          );
+          extraOverlays.forEach(function (el) {
+            if (!el || el === toastEl || candidates.indexOf(el) !== -1) return;
+            if (!isElementVisible(el)) return;
+            var style = window.getComputedStyle(el);
+            var rect = el.getBoundingClientRect();
+            if (style.position === 'fixed' && rect.width >= 240 && rect.height >= 200) {
+              candidates.push(el);
+            }
+          });
+
+          var bodyChildren = Array.prototype.slice.call(document.body.children || []);
+          bodyChildren.forEach(function (el) {
+            if (!el || el === toastEl || candidates.indexOf(el) !== -1) return;
+            var tag = el.tagName;
+            if (tag === 'HEADER' || tag === 'MAIN' || tag === 'NAV' || tag === 'SCRIPT' || tag === 'STYLE') {
+              return;
+            }
+            if (!isElementVisible(el)) return;
+            var style = window.getComputedStyle(el);
+            var rect = el.getBoundingClientRect();
+            if (
+              style.position === 'fixed' &&
+              rect.width >= window.innerWidth * 0.7 &&
+              rect.height >= window.innerHeight * 0.7
+            ) {
+              candidates.push(el);
+            }
+          });
+
+          var visible = candidates.filter(isElementVisible);
+
+          // 같은 모달 안쪽의 자식 요소 중복 제거
+          return visible.filter(function (el) {
+            return !visible.some(function (other) {
+              return other !== el && other.contains(el);
             });
+          });
         }
 
         function isPlayersTabOpen() {
@@ -632,14 +669,13 @@
         }
 
         function getDesiredDepth() {
-          var depth = 1; // 메인 화면 종료 방지용 1칸
+          var depth = 1;
           if (isPlayersTabOpen()) depth += 1;
           depth += getOpenDialogs().length;
           if (isFormationOpen()) depth += 1;
-          return Math.min(depth, 4);
+          return Math.min(depth, 5);
         }
 
-        // 실제 사용자 클릭·터치 시에만 1칸씩 기록 추가 (popstate 내부 호출 금지)
         function pushOneGuardOnGesture() {
           if (!shouldGuard()) return;
           var desired = getDesiredDepth();
@@ -651,11 +687,27 @@
               '',
               window.location.href
             );
-            log('Armed guard depth =', guardDepth, '(desired =', desired + ')');
           } catch (e) {
             guardDepth = Math.max(0, guardDepth - 1);
-            log('pushState failed:', e);
           }
+        }
+
+        function findCloseButton(container) {
+          var direct = container.querySelector(
+            '.modal-close, button[class*="close" i], [role="button"][class*="close" i], [data-close-detail-modal], [data-close-modal], [data-close-manager-modal], [aria-label*="Close" i], [aria-label*="닫기"], [title*="Close" i], [title*="닫기"]'
+          );
+          if (direct && isElementVisible(direct)) return direct;
+
+          var buttons = Array.prototype.slice.call(container.querySelectorAll('button'));
+          for (var i = 0; i < buttons.length; i++) {
+            var btn = buttons[i];
+            if (!isElementVisible(btn)) continue;
+            var txt = (btn.textContent || '').trim();
+            if (txt === '×' || txt === '✕' || txt === '✖' || txt === 'X' || txt === 'x' || txt === '닫기' || txt === 'Close') {
+              return btn;
+            }
+          }
+          return null;
         }
 
         function closeTopModal() {
@@ -668,19 +720,24 @@
           var dialogs = getOpenDialogs();
           if (dialogs.length > 0) {
             var topDialog = dialogs[dialogs.length - 1];
-            var closeBtn = topDialog.querySelector(
-              '.modal-close, [data-close-detail-modal], [data-close-modal], [data-close-manager-modal], [aria-label*="Close" i], [aria-label*="닫기"]'
-            );
+            var closeBtn = findCloseButton(topDialog);
             if (closeBtn) {
               closeBtn.click();
               return true;
             }
-            var backdrop = topDialog.querySelector('.modal-backdrop');
-            if (backdrop) {
+            if (topDialog.tagName === 'DIALOG' && typeof topDialog.close === 'function') {
+              topDialog.close();
+              return true;
+            }
+            var backdrop = topDialog.querySelector('.modal-backdrop, [class*="backdrop" i]');
+            if (backdrop && isElementVisible(backdrop)) {
               backdrop.click();
               return true;
             }
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            if (isElementVisible(topDialog) && window.getComputedStyle(topDialog).position === 'fixed') {
+              topDialog.click();
+            }
             return true;
           }
 
@@ -698,17 +755,22 @@
           return false;
         }
 
+        function clearSyncTimers() {
+          while (syncTimers.length) {
+            clearTimeout(syncTimers.pop());
+          }
+        }
+
         function onUserInteraction(e) {
           if (e && e.isTrusted === false) return;
           if (!shouldGuard()) return;
           if (exitReady) {
             clearExitPrompt();
           }
-          if (syncTimer) clearTimeout(syncTimer);
-          syncTimer = setTimeout(function () {
-            syncTimer = null;
-            pushOneGuardOnGesture();
-          }, 60);
+          pushOneGuardOnGesture();
+          clearSyncTimers();
+          syncTimers.push(setTimeout(pushOneGuardOnGesture, 80));
+          syncTimers.push(setTimeout(pushOneGuardOnGesture, 250));
         }
 
         window.addEventListener('click', onUserInteraction, { capture: true });
@@ -721,9 +783,7 @@
           var nextDepth =
             event.state && event.state.metaxiGuard ? Number(event.state.depth) || 0 : 0;
           guardDepth = nextDepth;
-          log('popstate triggered, remaining depth =', guardDepth);
 
-          // 2초 안에 한 번 더 누르면 남은 방어 칸까지 빠져나가 실제 종료
           if (exitReady) {
             clearExitPrompt();
             if (guardDepth > 0) {
@@ -735,25 +795,20 @@
           }
 
           if (closeTopModal()) {
-            log('Closed top modal');
             return;
           }
 
           if (returnToMainTabIfNeeded()) {
-            log('Returned to Squad Builder tab');
             return;
           }
 
           exitReady = true;
           showToast(getExitMessage());
-          log('Showing exit toast');
           if (exitTimer) clearTimeout(exitTimer);
           exitTimer = setTimeout(function () {
             clearExitPrompt();
           }, 2000);
         });
-
-        log('Initialized, shouldGuard =', shouldGuard(), 'depth =', guardDepth);
       })();
     </script>    
   </body>
